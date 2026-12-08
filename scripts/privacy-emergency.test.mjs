@@ -7,6 +7,7 @@ const files = Object.fromEntries(
     [
       "src/lib/privacy/local-data.ts",
       "src/components/app-shell.tsx",
+      "src/lib/error-component.tsx",
       "src/routes/index.tsx",
       "src/routes/settings.tsx",
       "src/routes/emergency.tsx",
@@ -18,6 +19,16 @@ const files = Object.fromEntries(
     ].map(async (path) => [path, await readFile(path, "utf8")]),
   ),
 );
+
+test("error recovery does not depend on a working router", () => {
+  const source = files["src/lib/error-component.tsx"];
+  assert.match(source, /window\.location\.reload\(\)/);
+  assert.match(source, />Try again</);
+  assert.match(source, /<a href="\/">Home<\/a>/);
+  assert.match(source, /variant="danger"[\s\S]*<a href="\/emergency">Emergency<\/a>/);
+  assert.match(source, /error\.message/);
+  assert.doesNotMatch(source, /<Link\b|useRouter/);
+});
 
 test("emergency call action never assumes a US emergency number", () => {
   // Checked on every surface the card reaches: the route, the module the copy
