@@ -598,7 +598,23 @@ function StudioPage() {
   const captureReadiness = capture ? captureReadinessForAnalyze(capture.quality) : null;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-8">
+    <div className="mx-auto max-w-5xl px-5 pt-8 pb-36 md:pb-8">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-y border-border bg-bg px-5 py-2 md:hidden">
+        {stopped ? (
+          <Button asChild variant="danger" className="w-full">
+            <a href="/emergency">Emergency · session stopped</a>
+          </Button>
+        ) : (
+          <Button
+            variant="danger"
+            className="h-auto min-h-11 w-full whitespace-normal break-words py-2"
+            aria-label={`Stop the session now (safeword: ${settings.safeword})`}
+            onClick={() => stopSession("safeword-button")}
+          >
+            Stop · {settings.safeword}
+          </Button>
+        )}
+      </div>
       {!stopped && yellowAt !== null && (
         <div
           ref={yellowAlertRef}
@@ -1027,6 +1043,7 @@ function StudioPage() {
             <Button
               variant="danger"
               aria-label={`Stop the session now (safeword: ${settings.safeword})`}
+              className="hidden md:inline-flex"
               onClick={() => stopSession("safeword-button")}
             >
               {settings.safeword}

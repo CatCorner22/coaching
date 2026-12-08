@@ -9,6 +9,7 @@ const files = Object.fromEntries(
       "src/components/app-shell.tsx",
       "src/lib/error-component.tsx",
       "src/components/consent-gate.tsx",
+      "src/routes/studio.tsx",
       "src/routes/index.tsx",
       "src/routes/settings.tsx",
       "src/routes/emergency.tsx",
@@ -36,6 +37,17 @@ test("every pre-consent gate state offers emergency access without consent", () 
   assert.equal((source.match(/<EmergencyLink \/>/g) ?? []).length, 3);
   assert.match(source, /<a href="\/emergency">Emergency<\/a>/);
   assert.match(source, /Tonight is ours<\/h1>\s*<EmergencyLink \/>/);
+});
+
+test("Studio keeps mobile stop above navigation with room to scroll controls clear", () => {
+  const source = files["src/routes/studio.tsx"];
+  assert.match(source, /pb-36 md:pb-8/);
+  const bar = source.slice(source.indexOf('<div className="fixed inset-x-0'), source.indexOf('{!stopped && yellowAt'));
+  assert.match(bar, /bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(bar, /z-30[^"]*md:hidden/);
+  assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
+  assert.match(bar, /<a href="\/emergency">Emergency · session stopped<\/a>/);
+  assert.match(bar, /Stop · \{settings\.safeword\}/);
 });
 
 test("emergency call action never assumes a US emergency number", () => {
