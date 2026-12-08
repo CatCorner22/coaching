@@ -213,10 +213,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ref={moreSheetRef}
           hidden={!moreOpen}
           className={cn(
-            "fixed inset-x-0 z-40 max-h-[60vh] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden",
+            "fixed inset-x-0 bottom-[var(--more-bottom)] z-40 max-h-[min(60dvh,calc(100dvh_-_var(--more-bottom)_-_1rem))] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden",
             pathname === "/studio"
-              ? "bottom-[calc(8rem+env(safe-area-inset-bottom))]"
-              : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]",
+              ? "[--more-bottom:calc(8rem+env(safe-area-inset-bottom))]"
+              : "[--more-bottom:calc(3.5rem+env(safe-area-inset-bottom))]",
           )}
         >
           <nav aria-label="More destinations" className="grid grid-cols-2 gap-1">
