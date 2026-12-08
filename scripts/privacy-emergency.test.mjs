@@ -52,6 +52,7 @@ test("Studio keeps mobile stop above navigation with room to scroll controls cle
   assert.match(bar, /bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/);
   assert.match(bar, /z-50[^"]*md:hidden/);
   assert.match(files["src/components/app-shell.tsx"], /fixed inset-0 z-40 bg-black/);
+  assert.match(files["src/components/app-shell.tsx"], /pathname === "\/studio"\s*\? "bottom-\[calc\(8rem\+env\(safe-area-inset-bottom\)\)\]"/);
   assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
   assert.match(bar, /<Link to="\/emergency">Emergency · session stopped<\/Link>/);
   assert.match(bar, /Stop · \{settings\.safeword\}/);

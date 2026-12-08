@@ -212,7 +212,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           id="more-sheet"
           ref={moreSheetRef}
           hidden={!moreOpen}
-          className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 max-h-[60vh] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden"
+          className={cn(
+            "fixed inset-x-0 z-40 max-h-[60vh] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden",
+            pathname === "/studio"
+              ? "bottom-[calc(8rem+env(safe-area-inset-bottom))]"
+              : "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]",
+          )}
         >
           <nav aria-label="More destinations" className="grid grid-cols-2 gap-1">
             {MORE.map((item) => {
