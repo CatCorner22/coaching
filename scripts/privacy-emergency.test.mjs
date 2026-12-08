@@ -50,7 +50,8 @@ test("Studio keeps mobile stop above navigation with room to scroll controls cle
   assert.match(source, /pb-36 md:pb-8/);
   const bar = source.slice(source.indexOf('<div className="fixed inset-x-0'), source.indexOf('{!stopped && yellowAt'));
   assert.match(bar, /bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/);
-  assert.match(bar, /z-30[^"]*md:hidden/);
+  assert.match(bar, /z-50[^"]*md:hidden/);
+  assert.match(files["src/components/app-shell.tsx"], /fixed inset-0 z-40 bg-black/);
   assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
   assert.match(bar, /<a href="\/emergency">Emergency · session stopped<\/a>/);
   assert.match(bar, /Stop · \{settings\.safeword\}/);
