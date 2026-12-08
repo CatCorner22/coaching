@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -22,7 +22,16 @@ import { useLearnProgress } from "@/lib/stores/learn-progress";
 import { useSettings } from "@/lib/stores/settings";
 import { playCoachVoice } from "@/lib/voice/play";
 
-export const Route = createFileRoute("/knot/$slug")({ component: KnotPage });
+export const Route = createFileRoute("/knot/$slug")({
+  beforeLoad: ({ params }) => { if (!getAcademyKnot(params.slug)) throw notFound(); },
+  notFoundComponent: () => (
+    <section className="px-5 py-16 text-muted">
+      <h1 className="mb-3 font-display text-3xl text-fg">Knot not found</h1>
+      <Link to="/knots" className="underline">Knots</Link>
+    </section>
+  ),
+  component: KnotPage,
+});
 
 function KnotPage() {
   const { slug } = Route.useParams();
@@ -45,11 +54,7 @@ function KnotPage() {
   }, [knot, slug, step, setLast]);
 
   if (!knot) {
-    return (
-      <div className="px-5 py-16 text-muted">
-        Unknown knot. <Link to="/knots">Knots</Link>
-      </div>
-    );
+    throw notFound();
   }
 
   const s = knot.steps[step]!;

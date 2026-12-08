@@ -4,6 +4,15 @@ import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("unknown catalog slugs throw notFound before rendering and retain recovery", () => {
+  for (const [kind, destination] of [["tie", "/library"], ["knot", "/knots"], ["article", "/knowledge"]]) {
+    const source = read(`src/routes/${kind}.$slug.tsx`);
+    assert.match(source, /beforeLoad:[\s\S]*throw notFound\(\)/);
+    assert.match(source, /notFoundComponent:[\s\S]*<h1[^>]*>[^<]*not found<\/h1>/);
+    assert.ok(source.includes(`to="${destination}"`));
+  }
+});
+
 function between(source, start, end) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);

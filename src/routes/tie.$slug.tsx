@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,16 @@ import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSettings } from "@/lib/stores/settings";
 import { playCoachVoice } from "@/lib/voice/play";
 
-export const Route = createFileRoute("/tie/$slug")({ component: TiePage });
+export const Route = createFileRoute("/tie/$slug")({
+  beforeLoad: ({ params }) => { if (!getAcademyTie(params.slug)) throw notFound(); },
+  notFoundComponent: () => (
+    <section className="px-5 py-16 text-muted">
+      <h1 className="mb-3 font-display text-3xl text-fg">Tie not found</h1>
+      <Link to="/library" className="underline">Library</Link>
+    </section>
+  ),
+  component: TiePage,
+});
 
 function TiePage() {
   const { slug } = Route.useParams();
@@ -70,11 +79,7 @@ function TiePage() {
   }, [tie, slug, step, setLast]);
 
   if (!tie) {
-    return (
-      <div className="px-5 py-16 text-muted">
-        Unknown tie. <Link to="/library">Library</Link>
-      </div>
-    );
+    throw notFound();
   }
 
   const renderStep = Math.min(step, tie.steps.length - 1);

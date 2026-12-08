@@ -1,17 +1,22 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { articleEvidenceSources, getArticle, getArticleEvidence, getKnot, getTie } from "@/lib/kb";
 
-export const Route = createFileRoute("/article/$slug")({ component: ArticlePage });
+export const Route = createFileRoute("/article/$slug")({
+  beforeLoad: ({ params }) => { if (!getArticle(params.slug)) throw notFound(); },
+  notFoundComponent: () => (
+    <section className="px-5 py-16 text-muted">
+      <h1 className="mb-3 font-display text-3xl text-fg">Article not found</h1>
+      <Link to="/knowledge" className="underline">Knowledge base</Link>
+    </section>
+  ),
+  component: ArticlePage,
+});
 
 function ArticlePage() {
   const { slug } = Route.useParams();
   const article = getArticle(slug);
   if (!article) {
-    return (
-      <div className="px-5 py-16 text-muted">
-        Missing article. <Link to="/knowledge">Knowledge base</Link>
-      </div>
-    );
+    throw notFound();
   }
   const evidence = getArticleEvidence(article.slug);
   const evidenceSources = articleEvidenceSources(article.slug);
