@@ -30,13 +30,12 @@ function BoundariesPage() {
         Each of you answers on your own, without looking. Then open Together: only what you both
         said yes to counts as yes. Different answers are a conversation, not a negotiation to win.
       </p>
-      <div role="tablist" aria-label="Whose answers" className="mt-6 grid grid-cols-3 gap-1 rounded-full border border-border bg-surface p-1">
+      <div role="group" aria-label="Whose answers" className="mt-6 grid grid-cols-3 gap-1 rounded-full border border-border bg-surface p-1">
         {(["a", "b", "together"] as Tab[]).map((t) => (
           <button
             key={t}
-            role="tab"
             type="button"
-            aria-selected={tab === t}
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={cn(
               "min-h-11 cursor-pointer truncate rounded-full px-2 text-sm",
