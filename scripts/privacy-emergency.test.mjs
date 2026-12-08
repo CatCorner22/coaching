@@ -53,7 +53,7 @@ test("Studio keeps mobile stop above navigation with room to scroll controls cle
   assert.match(bar, /z-50[^"]*md:hidden/);
   assert.match(files["src/components/app-shell.tsx"], /fixed inset-0 z-40 bg-black/);
   assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
-  assert.match(bar, /<a href="\/emergency">Emergency · session stopped<\/a>/);
+  assert.match(bar, /<Link to="\/emergency">Emergency · session stopped<\/Link>/);
   assert.match(bar, /Stop · \{settings\.safeword\}/);
 });
 

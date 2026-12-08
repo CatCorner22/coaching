@@ -602,7 +602,7 @@ function StudioPage() {
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 border-y border-border bg-bg px-5 py-2 md:hidden">
         {stopped ? (
           <Button asChild variant="danger" className="w-full">
-            <a href="/emergency">Emergency · session stopped</a>
+            <Link to="/emergency">Emergency · session stopped</Link>
           </Button>
         ) : (
           <Button
