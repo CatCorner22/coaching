@@ -8,6 +8,7 @@ const files = Object.fromEntries(
       "src/lib/privacy/local-data.ts",
       "src/components/app-shell.tsx",
       "src/lib/error-component.tsx",
+      "src/components/consent-gate.tsx",
       "src/routes/index.tsx",
       "src/routes/settings.tsx",
       "src/routes/emergency.tsx",
@@ -28,6 +29,13 @@ test("error recovery does not depend on a working router", () => {
   assert.match(source, /variant="danger"[\s\S]*<a href="\/emergency">Emergency<\/a>/);
   assert.match(source, /error\.message/);
   assert.doesNotMatch(source, /<Link\b|useRouter/);
+});
+
+test("every pre-consent gate state offers emergency access without consent", () => {
+  const source = files["src/components/consent-gate.tsx"];
+  assert.equal((source.match(/<EmergencyLink \/>/g) ?? []).length, 3);
+  assert.match(source, /<a href="\/emergency">Emergency<\/a>/);
+  assert.match(source, /Tonight is ours<\/h1>\s*<EmergencyLink \/>/);
 });
 
 test("emergency call action never assumes a US emergency number", () => {
