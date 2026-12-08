@@ -14,6 +14,7 @@ import { spawnSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
+import { createServer } from "node:net";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainModule } from "./scripts/with-app-env.mjs";
@@ -152,9 +153,34 @@ function openBrowser(url) {
   opener.unref();
 }
 
+export async function reusePreview(port, { fetchImpl = fetch, open = openBrowser, log = say } = {}) {
+  const occupied = await new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", (error) => error.code === "EADDRINUSE" ? resolve(true) : reject(error));
+    probe.listen({ port, host: "0.0.0.0", exclusive: true }, () => probe.close(() => resolve(false)));
+  });
+  if (!occupied) return false;
+  const url = `http://localhost:${port}`;
+  let knotty = false;
+  try {
+    const response = await fetchImpl(`${url}/knotty-launcher.json`, {
+      signal: AbortSignal.timeout(3000), cache: "no-store", redirect: "error",
+    });
+    if (response.ok) {
+      const identity = await response.json();
+      knotty = identity?.app === "knotty" && identity?.launcher === 1;
+    } else await response.body?.cancel();
+  } catch { /* A busy port is not necessarily an HTTP server. */ }
+  if (!knotty) throw new Error(`Port ${port} is already in use by another program. Close it and start Knotty again.`);
+  log("Knotty is already running — opening it");
+  open(url);
+  return true;
+}
+
 async function main() {
   checkNode();
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) fail("PORT must be a number between 1 and 65535.");
+  if (await reusePreview(PORT)) return;
   ensureInstalled();
   ensureBuilt();
   const password = resolvePassword();

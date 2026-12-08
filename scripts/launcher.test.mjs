@@ -3,7 +3,35 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, unlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
-import { buildFingerprint, nodeEnvironment, previewEnvironment, waitForServer } from "../start.mjs";
+import { createServer } from "node:http";
+import { buildFingerprint, nodeEnvironment, previewEnvironment, reusePreview, waitForServer } from "../start.mjs";
+
+test("occupied preview ports distinguish Knotty from other or unresponsive services", async () => {
+  const server = createServer((_request, response) => response.end('{"app":"knotty","launcher":1}'));
+  await new Promise((resolve) => server.listen(0, "0.0.0.0", resolve));
+  const port = server.address().port;
+  const opened = [], messages = [];
+  const options = { open: (url) => opened.push(url), log: (message) => messages.push(message) };
+  try {
+    assert.equal(await reusePreview(port, options), true);
+    assert.deepEqual(opened, [`http://localhost:${port}`]);
+    assert.deepEqual(messages, ["Knotty is already running — opening it"]);
+    for (const fetchImpl of [
+      async () => new Response('{"app":"other"}'),
+      async () => new Response("not JSON"),
+      async () => new Response(null, { status: 401 }),
+      async () => { throw new Error("timed out"); },
+    ]) {
+      await assert.rejects(reusePreview(port, { ...options, fetchImpl }), /already in use by another program/);
+    }
+    assert.equal(opened.length, 1);
+    assert.equal(messages.length, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  assert.equal(await reusePreview(port, options), false);
+  assert.equal(opened.length, 1);
+});
 
 test("launcher preview allows Tailscale hosts without removing the site lock or existing hosts", async () => {
   const inherited = { SITE_PASSWORD: "private", SITE_USER: "us", __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: "existing.test" };
