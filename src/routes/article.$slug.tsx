@@ -2,7 +2,10 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { articleEvidenceSources, getArticle, getArticleEvidence, getKnot, getTie } from "@/lib/kb";
 
 export const Route = createFileRoute("/article/$slug")({
-  beforeLoad: ({ params }) => { if (!getArticle(params.slug)) throw notFound(); },
+  beforeLoad: async ({ params }) => {
+    const { getArticle } = await import("@/lib/kb");
+    if (!getArticle(params.slug)) throw notFound();
+  },
   notFoundComponent: () => (
     <section className="px-5 py-16 text-muted">
       <h1 className="mb-3 font-display text-3xl text-fg">Article not found</h1>

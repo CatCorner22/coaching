@@ -23,7 +23,10 @@ import { useSettings } from "@/lib/stores/settings";
 import { playCoachVoice } from "@/lib/voice/play";
 
 export const Route = createFileRoute("/knot/$slug")({
-  beforeLoad: ({ params }) => { if (!getAcademyKnot(params.slug)) throw notFound(); },
+  beforeLoad: async ({ params }) => {
+    const { getAcademyKnot } = await import("@/lib/kb");
+    if (!getAcademyKnot(params.slug)) throw notFound();
+  },
   notFoundComponent: () => (
     <section className="px-5 py-16 text-muted">
       <h1 className="mb-3 font-display text-3xl text-fg">Knot not found</h1>

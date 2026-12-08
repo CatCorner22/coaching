@@ -35,7 +35,10 @@ import { useSettings } from "@/lib/stores/settings";
 import { playCoachVoice } from "@/lib/voice/play";
 
 export const Route = createFileRoute("/tie/$slug")({
-  beforeLoad: ({ params }) => { if (!getAcademyTie(params.slug)) throw notFound(); },
+  beforeLoad: async ({ params }) => {
+    const { getAcademyTie } = await import("@/lib/kb");
+    if (!getAcademyTie(params.slug)) throw notFound();
+  },
   notFoundComponent: () => (
     <section className="px-5 py-16 text-muted">
       <h1 className="mb-3 font-display text-3xl text-fg">Tie not found</h1>
