@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const moreActive = MORE.some((item) => isActive(pathname, item.to));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(
     () => subscribeToLocalDataErase(() => window.location.reload()),
@@ -258,10 +259,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ref={moreButtonRef}
             onClick={() => setMoreOpen((open) => !open)}
             aria-expanded={moreOpen}
+            aria-current={moreActive ? "page" : undefined}
             aria-controls="more-sheet"
             className={cn(
               "flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-[10px]",
-              moreOpen ? "text-fg" : "text-muted",
+              moreOpen || moreActive ? "text-fg" : "text-muted",
             )}
           >
             <Menu className="size-5" />

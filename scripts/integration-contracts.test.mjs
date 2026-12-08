@@ -4,6 +4,13 @@ import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("mobile More reflects the current section independently of its open state", () => {
+  const source = read("src/components/app-shell.tsx");
+  assert.match(source, /const moreActive = MORE\.some\(\(item\) => isActive\(pathname, item\.to\)\)/);
+  assert.match(source, /aria-current=\{moreActive \? "page" : undefined\}/);
+  assert.match(source, /moreOpen \|\| moreActive \? "text-fg" : "text-muted"/);
+});
+
 test("Boundaries sheet selectors are ordinary toggle buttons, not incomplete ARIA tabs", () => {
   const source = read("src/routes/boundaries.tsx");
   assert.match(source, /role="group" aria-label="Whose answers"/);
