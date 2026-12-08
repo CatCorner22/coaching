@@ -281,12 +281,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
  * discovered later.
  */
 function PersistFailureBanner() {
-  const [persistFailure, setPersistFailure] = useState<PersistFailure | null>(() =>
-    getPersistFailure(),
-  );
+  const [persistFailure, setPersistFailure] = useState<PersistFailure | null>(null);
   // Status, not just failures: the banner has to come down again once a write
   // lands, or a single transient error leaves it up for the rest of the scene.
-  useEffect(() => onPersistStatus(setPersistFailure), []);
+  useEffect(() => {
+    const unsubscribe = onPersistStatus(setPersistFailure);
+    setPersistFailure(getPersistFailure());
+    return unsubscribe;
+  }, []);
   if (!persistFailure) return null;
   return (
     <div

@@ -32,6 +32,12 @@ test("error recovery does not depend on a working router", () => {
   assert.doesNotMatch(source, /<Link\b|useRouter/);
 });
 
+test("persistence banner hydrates empty then reads failures after subscribing", () => {
+  const source = files["src/components/app-shell.tsx"].split("function PersistFailureBanner()")[1];
+  assert.match(source, /useState<PersistFailure \| null>\(null\)/);
+  assert.match(source, /useEffect\(\(\) => \{[\s\S]*onPersistStatus\(setPersistFailure\)[\s\S]*setPersistFailure\(getPersistFailure\(\)\)/);
+});
+
 test("every pre-consent gate state offers emergency access without consent", () => {
   const source = files["src/components/consent-gate.tsx"];
   assert.equal((source.match(/<EmergencyLink \/>/g) ?? []).length, 3);
