@@ -36,6 +36,7 @@ export function GuidedStepReview({
   const [answers, setAnswers] = useState<Record<string, ReviewAnswer>>({});
   const [record, setRecord] = useState<GuidedReviewRecord | null>(null);
   const [status, setStatus] = useState("");
+  const [savedEntryId, setSavedEntryId] = useState<string | null>(null);
   const stop = useSession((s) => s.stop);
   const stopped = useSession((s) => s.stopped);
   const [openedStopped] = useState(stopped);
@@ -130,6 +131,7 @@ export function GuidedStepReview({
                     onClick={() => {
                       setAnswers((old) => ({ ...old, [q.id]: a as ReviewAnswer }));
                       setRecord(null);
+                      setSavedEntryId(null);
                       setStatus("");
                     }}
                   >
@@ -157,10 +159,10 @@ export function GuidedStepReview({
       )}
       <div className="flex flex-wrap gap-3">
         <Button
-          disabled={!complete || blocked || status === "Saved to Journal"}
+          disabled={!complete || blocked || savedEntryId !== null}
           onClick={() => {
             const next = snapshot();
-            add(reviewJournalEntry(next));
+            setSavedEntryId(add(reviewJournalEntry(next)));
             setRecord(next);
             setStatus("Saved to Journal");
           }}

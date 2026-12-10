@@ -17,6 +17,14 @@ import { useJournal } from "./stores/journal.ts";
 
 const tie = getAcademyTie("single-column")!;
 
+test("export status is independent of a review's saved Journal identity", () => {
+  const source = readFileSync("src/components/guided-step-review.tsx", "utf8");
+  assert.match(source, /disabled=\{!complete \|\| blocked \|\| savedEntryId !== null\}/);
+  assert.match(source, /setSavedEntryId\(add\(reviewJournalEntry\(next\)\)\)/);
+  assert.doesNotMatch(source, /disabled=\{[^}]*status/);
+  assert.match(source, /setRecord\(null\);\s*setSavedEntryId\(null\)/);
+});
+
 test("a stopped session cannot open a fresh actionable review after a remount", () => {
   assert.equal(reviewActionsBlocked(false, false, false, "self_checks_reported"), false);
   assert.equal(reviewActionsBlocked(false, true, true, "self_checks_reported"), true);
