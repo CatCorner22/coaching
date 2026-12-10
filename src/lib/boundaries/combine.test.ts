@@ -26,6 +26,13 @@ test("practice uses the latest shared answers including no, unanswered, custom a
 });
 
 test("both yes is yes", () => assert.equal(combineRanks("yes", "yes"), "yes"));
+test("navigation cannot promote a negotiated no or maybe using older shared yes answers", () => {
+  const answers = { a: { cuffs: "yes" as const }, b: { cuffs: "yes" as const } };
+  for (const rank of ["no", "maybe", "yes"] as const) {
+    assert.equal(sharedBoundaryRanks([{ id: "cuffs", rank }], answers, new Set(), true)[0].rank, rank);
+  }
+  assert.deepEqual(sharedBoundaryRanks([], answers, new Set(), true), []);
+});
 test("yes and maybe is maybe", () => assert.equal(combineRanks("yes", "maybe"), "maybe"));
 test("any no is no", () => {
   assert.equal(combineRanks("yes", "no"), "no");

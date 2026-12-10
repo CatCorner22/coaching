@@ -2,8 +2,11 @@ import type { Rank } from "@/lib/stores/negotiate";
 
 const ORDER: Record<Rank, number> = { no: 0, maybe: 1, yes: 2 };
 
-export function sharedBoundaryRanks(items: readonly { id: string }[], answers: Record<"a" | "b", Record<string, Rank | undefined>>, locked: ReadonlySet<string>) {
-  return items.map(({ id }) => ({ id, rank: locked.has(id) ? "no" as const : combineRanks(answers.a[id], answers.b[id]) }));
+export function sharedBoundaryRanks(items: readonly { id: string; rank?: Rank }[], answers: Record<"a" | "b", Record<string, Rank | undefined>>, locked: ReadonlySet<string>, restrictOnly = false) {
+  return items.map(({ id, rank }) => {
+    const shared = locked.has(id) ? "no" as const : combineRanks(answers.a[id], answers.b[id]);
+    return { id, rank: restrictOnly ? combineRanks(rank, shared) : shared };
+  });
 }
 
 /**
