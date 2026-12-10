@@ -7,7 +7,7 @@ import { SEQUENCES, TIES, kbStats } from "@/lib/kb";
 import { MORE } from "@/lib/nav";
 import { tieShape, tieShapeLabel, tieThumbnailStep } from "@/lib/kb/tie-factories";
 import { TONIGHT_STAGES, useTonight } from "@/lib/stores/tonight";
-import { useJournal } from "@/lib/stores/journal";
+import { hasLinkedReflection, useJournal } from "@/lib/stores/journal";
 import { useLearnProgress } from "@/lib/stores/learn-progress";
 import { useSession } from "@/lib/stores/session";
 
@@ -22,9 +22,10 @@ function Home() {
   const firstRun = !tonight && !entries.length && !startedAt && !Object.values(completed).some((steps) => steps.length > 0);
   const stage = tonight?.stage ?? (startedAt ? "Practice" : "Plan");
   const label = `Continue: ${stage}`;
+  const reflected = hasLinkedReflection(entries, tonight?.id);
   const beginIfNeeded = () => { if (!useTonight.getState().tonight) useTonight.getState().advance(stage); };
   const continuation = stage === "Reflect"
-    ? <Link to="/journal" search={{ reflection: !tonight?.completedAt || undefined, tie: tonight?.tieSlug, session: tonight?.id }} onClick={beginIfNeeded}>{label}</Link>
+    ? <Link to="/journal" search={{ reflection: !reflected || undefined, tie: tonight?.tieSlug, session: tonight?.id }} onClick={beginIfNeeded}>{label}</Link>
     : stage === "Practice"
       ? <Link to="/studio" search={{ tie: activeLesson ? undefined : tonight?.tieSlug }} onClick={beginIfNeeded}>{label}</Link>
       : <Link to={stage === "Plan" ? "/plan" : stage === "Negotiate" ? "/conversation" : "/aftercare"} onClick={beginIfNeeded}>{label}</Link>;
@@ -59,7 +60,7 @@ function Home() {
           </p>
           <section aria-label={firstRun ? "Your first practice" : "Tonight's session"} className="mt-6 max-w-lg rounded-xl border border-accent/40 bg-surface p-5">
             <h2 className="font-display text-2xl">{firstRun ? "Rope handling on an empty prop" : "Tonight's session"}</h2>
-            <p className="mt-2 text-sm text-muted">{firstRun ? "Your recommended first practice · Learn path, step 2. No person in the rope. Camera optional; nothing is assessed from pixels." : tonight?.completedAt ? "Reflection saved. Return to your notes or plan a new session." : "Pick up where you left off. A saved stage is a bookmark, never consent or safety clearance."}</p>
+            <p className="mt-2 text-sm text-muted">{firstRun ? "Your recommended first practice · Learn path, step 2. No person in the rope. Camera optional; nothing is assessed from pixels." : stage === "Reflect" && reflected ? "Reflection saved. Return to your notes or plan a new session." : "Pick up where you left off. A saved stage is a bookmark, never consent or safety clearance."}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-auto min-h-11 whitespace-normal text-center">
                 {firstRun ? <Link to="/article/$slug" params={{ slug: "rope-basics" }} onClick={() => useTonight.getState().begin()}>Start our first empty-prop practice</Link> : continuation}

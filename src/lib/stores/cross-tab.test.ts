@@ -90,6 +90,20 @@ test("a new tonight session clears the old practice clock but cannot clear a sto
   useSession.setState({ stopped: false });
 });
 
+test("reflection completion follows existing session links after unlink and delete", async () => {
+  const { useJournal, hasLinkedReflection } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [] });
+  const reflection = { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "", sessionId: "current" };
+  const id = useJournal.getState().addReflection({ notes: "Note", reflection });
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), true);
+  const entry = useJournal.getState().entries[0];
+  useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Note", reflection: { ...reflection, sessionId: undefined } });
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), false);
+  useJournal.getState().remove(id);
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), false);
+  assert.equal(hasLinkedReflection([], undefined), false);
+});
+
 test("learn progress survives a persisted map of the wrong shape", () => {
   assert.deepEqual(normalizeCompleted({ "tie:karada": 3 }), {});
   assert.deepEqual(normalizeCompleted({ "tie:karada": [2, 0, 0, "1", null] }), {

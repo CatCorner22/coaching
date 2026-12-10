@@ -38,6 +38,10 @@ export type Reflection = {
 
 export type ReflectionInput = { notes: string; tieSlug?: string; reflection: Reflection };
 
+export function hasLinkedReflection(entries: readonly JournalEntry[], sessionId?: string): boolean {
+  return Boolean(sessionId && entries.some((entry) => entry.reflection?.sessionId === sessionId));
+}
+
 function normalizeReflection(value: unknown): Reflection | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const row = value as Record<string, unknown>;
