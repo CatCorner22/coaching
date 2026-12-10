@@ -28,10 +28,20 @@ test("practice uses the latest shared answers including no, unanswered, custom a
 test("both yes is yes", () => assert.equal(combineRanks("yes", "yes"), "yes"));
 test("navigation cannot promote a negotiated no or maybe using older shared yes answers", () => {
   const answers = { a: { cuffs: "yes" as const }, b: { cuffs: "yes" as const } };
+  const fields = { "a:answer:cuffs": { revision: 10 }, "b:answer:cuffs": { revision: 20 } };
   for (const rank of ["no", "maybe", "yes"] as const) {
-    assert.equal(sharedBoundaryRanks([{ id: "cuffs", rank }], answers, new Set(), true)[0].rank, rank);
+    assert.equal(sharedBoundaryRanks([{ id: "cuffs", rank, updatedAt: 30 }], answers, new Set(), fields)[0].rank, rank);
   }
-  assert.deepEqual(sharedBoundaryRanks([], answers, new Set(), true), []);
+  assert.deepEqual(sharedBoundaryRanks([], answers, new Set(), fields), []);
+});
+test("shared yes beats untouched defaults but unanswered sheets restrict and newer explicit no wins", () => {
+  const answers = { a: { cuffs: "yes" as const }, b: { cuffs: "yes" as const } };
+  const fields = { "a:answer:cuffs": { revision: 10 }, "b:answer:cuffs": { revision: 20 } };
+  const items = [{ id: "cuffs", rank: "no" as const }];
+  assert.equal(sharedBoundaryRanks(items, answers, new Set(), fields)[0].rank, "yes");
+  assert.equal(sharedBoundaryRanks(items, { a: answers.a, b: {} }, new Set(), fields)[0].rank, "no");
+  assert.equal(sharedBoundaryRanks([{ ...items[0], updatedAt: 30 }], answers, new Set(), fields)[0].rank, "no");
+  assert.equal(sharedBoundaryRanks([{ ...items[0], updatedAt: 5 }], answers, new Set(), fields)[0].rank, "yes");
 });
 test("yes and maybe is maybe", () => assert.equal(combineRanks("yes", "maybe"), "maybe"));
 test("any no is no", () => {

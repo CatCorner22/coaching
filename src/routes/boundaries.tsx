@@ -16,11 +16,14 @@ export const Route = createFileRoute("/boundaries")({
 type Tab = Side | "together";
 const RANKS: Rank[] = ["yes", "maybe", "no"];
 
-function applyLatestSharedAnswers(restrictOnly = false) {
+function applyLatestSharedAnswers() {
   void useBoundaries.persist.rehydrate();
   void useNegotiate.persist.rehydrate();
   const { items, setRank } = useNegotiate.getState();
-  for (const row of sharedBoundaryRanks(items, useBoundaries.getState().answers, LOCKED_NO, restrictOnly)) setRank(row.id, row.rank);
+  const { answers, fields } = useBoundaries.getState();
+  for (const [index, row] of sharedBoundaryRanks(items, answers, LOCKED_NO, fields).entries()) {
+    if (items[index].rank !== row.rank) setRank(row.id, row.rank);
+  }
 }
 
 function rankClass(active: boolean, r: Rank) {
@@ -61,7 +64,7 @@ function BoundariesPage() {
         <p className="mt-3 text-sm text-muted">Answers are saved on this device. Leave room for a private answer. Skipped items remain no; finishing a sheet is not consent.</p>
         <Button className="mt-4" onClick={() => { setTab(handoff === "a" ? "b" : "together"); setHandoff(null); }}>{handoff === "a" ? `Continue as ${names.b}` : "Compare together"}</Button>
       </section> : tab === "together" ? <Together /> : <PartnerSheet key={tab} side={tab} onDone={() => setHandoff(tab)} />}
-      <TonightNext stage="Practice" onContinue={() => applyLatestSharedAnswers(true)} />
+      <TonightNext stage="Practice" onContinue={applyLatestSharedAnswers} />
     </div>
   );
 }
