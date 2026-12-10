@@ -1,6 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { combineRanks, needsTalk, sharedBoundaryRanks } from "./combine.ts";
+import { groupBoundaryItems } from "./groups.ts";
+import { useNegotiate } from "../stores/negotiate.ts";
+
+test("every authored negotiation item has a topic without being called a custom addition", () => {
+  const groups = groupBoundaryItems(useNegotiate.getState().items);
+  assert.equal(groups.length, 9);
+  assert.ok(groups.every((group) => group.title !== "Your added topics"));
+});
+
+test("topic groups preserve every answer object exactly once, including custom and locked rows", () => {
+  const items = ["photos", "cuffs", "neck", "breath", "alone", "suspension", ...Array.from({ length: 7 }, (_, i) => `custom-${i}`)].map((id) => ({ id, rank: "no" }));
+  const groups = groupBoundaryItems(items);
+  assert.deepEqual(groups.flatMap((g) => g.items).map((i) => i.id).sort(), items.map((i) => i.id).sort());
+  assert.ok(groups.flatMap((g) => g.items).every((i) => items.includes(i)));
+  assert.deepEqual(groupBoundaryItems([]), []);
+  assert.deepEqual(groups.filter((g) => g.title === "Your added topics").map((g) => g.items.length), [5, 2]);
+});
 
 test("practice uses the latest shared answers including no, unanswered, custom and locked limits", () => {
   const items = [{ id: "cuffs" }, { id: "missing" }, { id: "neck" }, { id: "custom" }];

@@ -216,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             "fixed inset-x-0 bottom-[var(--more-bottom)] z-40 max-h-[min(60dvh,calc(100dvh_-_var(--more-bottom)_-_1rem))] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden",
             pathname === "/studio"
               ? "[--more-bottom:calc(8rem+env(safe-area-inset-bottom))]"
-              : "[--more-bottom:calc(3.5rem+env(safe-area-inset-bottom))]",
+              : "[--more-bottom:calc(4rem+env(safe-area-inset-bottom))]",
           )}
         >
           <nav aria-label="More destinations" className="grid grid-cols-2 gap-1">
@@ -240,7 +240,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav
           aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t border-border bg-surface/95 px-1 py-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(4rem+env(safe-area-inset-bottom))] grid-cols-7 border-t border-border bg-surface/95 px-1 py-1 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           {NAV.map((item) => {
             const active = isActive(pathname, item.to);
@@ -248,6 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
+                aria-label={item.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md text-[10px]",
@@ -255,7 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <item.icon className={cn("size-5", item.to === "/studio" && "size-6")} />
-                {item.label}
+                {item.to === "/knowledge" ? "Guides" : item.label}
               </Link>
             );
           })}

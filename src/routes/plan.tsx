@@ -75,6 +75,7 @@ function PlanPage() {
         Library times are reading and planning estimates, never safe-duration limits. Check directly and release for any concern.
       </p>
       <select
+        aria-label="Add a library entry"
         className="mt-6 h-11 w-full rounded-md border border-border bg-elevated px-3 text-sm"
         defaultValue=""
         onChange={(e) => {

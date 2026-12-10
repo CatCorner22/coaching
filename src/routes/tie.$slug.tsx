@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { LearnMediaPanel } from "@/components/learn/learn-media";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -157,7 +158,7 @@ function TiePage() {
   );
 
   const stepFigure =
-    (s.media?.length ?? 0) > 0 ? undefined : (
+    s.media?.some((m) => m.kind === "diagram" || m.kind === "wraps") ? <LearnMediaPanel media={s.media.filter((m) => m.kind !== "video")} tieContext={{ pose: s.expected.pose, view: s.expected.view, nerves: tie.nerves, highlightIndex: wraps.length - 1 }} /> : (
       <figure className="px-4 py-4">
         <TieStepFigure
           pose={s.expected.pose}
@@ -201,6 +202,8 @@ function TiePage() {
         </div>
       }
     >
+      <details open={isDesktop} className="rounded-lg border border-border p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted lg:hidden">Preparation, safety &amp; supporting media</summary>
       <section className="rounded-lg border border-border bg-surface px-4 py-4 sm:px-5">
         {tie.prereqs.length > 0 && (
           <p className="mb-3 text-sm text-muted">
@@ -250,6 +253,7 @@ function TiePage() {
         </p>
       </div>
 
+      </details>
       {!limitsAgreed && (
         <section className="rounded-lg border border-warn/40 bg-warn/10 px-4 py-5 sm:px-5">
           <h3 className="font-display text-xl text-fg">This tie waits for a yes</h3>
@@ -284,17 +288,6 @@ function TiePage() {
       {limitsAgreed && <>
           <div id="steps" className="scroll-mt-20" aria-hidden />
           <StepProgress step={renderStep} total={tie.steps.length} />
-
-          <StepFilmstrip
-            steps={tie.steps}
-            active={renderStep}
-            onSelect={(i) =>
-              // Jumping back to review is free; jumping forward must not
-              // bypass the Do/Check acknowledgement the Next button enforces
-              // (the cinch step and release rehearsal are what it protects).
-              setStep((current) => (mustConfirm && i > current ? current : i))
-            }
-          />
 
           {!stepAgreed ? (
             <section className="rounded-lg border border-warn/40 bg-warn/10 px-4 py-5 sm:px-5">
@@ -361,6 +354,7 @@ function TiePage() {
             nextLabel={stepAgreed ? "Next section" : "Skip this step"}
             canAdvance={!stepAgreed || !mustConfirm || (confirm.didDo && confirm.didCheck)}
           />
+          <StepFilmstrip steps={tie.steps} active={renderStep} onSelect={(i) => setStep((current) => (mustConfirm && i > current ? current : i))} />
         </>}
 
       <StopStrip items={tie.stop} className="mt-4 rounded-xl border border-danger/20 bg-danger/5 p-5" />

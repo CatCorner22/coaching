@@ -1184,7 +1184,7 @@ test("the capture surface honours digital zoom, resets it for clips, and scopes 
   // the user had deliberately framed out. The preview aspect rides along so
   // the crop matches the object-contain letterbox, not the raw sensor frame.
   assert.match(capture, /digitalZoom = zoomCapsRef\.current \? 1 : Math\.max\(1, zoomRef\.current\)/);
-  assert.match(capture, /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, CAPTURE_PREVIEW_ASPECT\)/);
+  assert.match(capture, /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, v\.videoWidth \/ v\.videoHeight\)/);
 
   // A clip records the raw stream; recording under a CSS-only zoom is the
   // same lie in video form. The record path resets to 1x and says why.
@@ -1272,13 +1272,14 @@ test("digitalZoomCrop models object-contain letterboxing when given the viewport
   assert.deepEqual(digitalZoomCrop(1920, 1080, 2), { sx: 480, sy: 270, sw: 960, sh: 540 });
 });
 
-test("capture and live meter share the letterbox-aware crop", () => {
+test("capture and live meter follow the natural preview aspect", () => {
   const capture = readFileSync(new URL("../src/components/camera-capture.tsx", import.meta.url), "utf8");
   const meter = readFileSync(new URL("../src/lib/camera/live-meter.ts", import.meta.url), "utf8");
   // Both surfaces must pass the preview box's aspect, or the HUD scores
   // pixels a capture would not keep (and vice versa).
-  assert.match(capture, /CAPTURE_PREVIEW_ASPECT = 3 \/ 4/);
-  assert.match(capture, /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, CAPTURE_PREVIEW_ASPECT\)/);
-  assert.match(capture, /scoreLivePreview\(video, digitalZoom, CAPTURE_PREVIEW_ASPECT\)/);
+  assert.match(capture, /h-auto w-full object-contain/);
+  assert.doesNotMatch(capture, /CAPTURE_PREVIEW_ASPECT/);
+  assert.match(capture, /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, v\.videoWidth \/ v\.videoHeight\)/);
+  assert.match(capture, /scoreLivePreview\(video, digitalZoom, video\.videoWidth \/ video\.videoHeight\)/);
   assert.match(meter, /digitalZoomCrop\(video\.videoWidth, video\.videoHeight, digitalZoom, previewAspect\)/);
 });

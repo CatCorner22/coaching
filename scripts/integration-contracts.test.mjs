@@ -85,7 +85,7 @@ test("studio burst waits for distinct frames, matches digital zoom, and does not
   assert.match(camera, /waitForNextVideoFrame\(v\)/);
   assert.match(
     camera,
-    /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, CAPTURE_PREVIEW_ASPECT\)/,
+    /processMediaFrame\(v, 1600, 240, 0\.82, null, digitalZoom, v\.videoWidth \/ v\.videoHeight\)/,
   );
   const timer = between(
     camera,
@@ -464,7 +464,7 @@ test("go-live hardening holds: preload, sw deadline, safe ids, pool guard, lesso
   // emergency route is resident before it is needed, and the worker's
   // network-first attempt is bounded so a stalled network cannot withhold
   // the cached card.
-  assert.match(read("src/router.tsx"), /defaultPreload: "viewport"/);
+  assert.match(read("src/router.tsx"), /defaultPreload: "intent"/);
   assert.match(read("src/components/app-shell.tsx"), /preloadRoute\(\{ to: "\/emergency" \}\)/);
   const sw = read("public/sw.js");
   assert.match(sw, /fetchWithDeadline\(request, 3000\)/);

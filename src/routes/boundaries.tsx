@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { combineRanks, needsTalk, sharedBoundaryRanks } from "@/lib/boundaries/combine";
 import { useBoundaries, type Side } from "@/lib/stores/boundaries";
 import { LOCKED_NO, useNegotiate, type Rank } from "@/lib/stores/negotiate";
 import { cn } from "@/lib/utils";
 import { TonightNext } from "@/components/tonight-next";
+import { groupBoundaryItems } from "@/lib/boundaries/groups";
 
 export const Route = createFileRoute("/boundaries")({
   ssr: false,
@@ -29,6 +30,7 @@ function rankClass(active: boolean, r: Rank) {
 
 function BoundariesPage() {
   const [tab, setTab] = useState<Tab>("a");
+  const [handoff, setHandoff] = useState<Side | null>(null);
   const names = useBoundaries((s) => s.names);
   return (
     <div className="mx-auto max-w-2xl px-5 py-10">
@@ -44,7 +46,7 @@ function BoundariesPage() {
             key={t}
             type="button"
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => { setHandoff(null); setTab(t); }}
             className={cn(
               "min-h-11 cursor-pointer truncate rounded-full px-2 text-sm",
               tab === t ? "bg-accent text-accent-fg" : "text-muted",
@@ -54,13 +56,17 @@ function BoundariesPage() {
           </button>
         ))}
       </div>
-      {tab === "together" ? <Together /> : <PartnerSheet key={tab} side={tab} />}
+      {handoff ? <section className="mt-6 rounded-lg border border-border bg-surface p-5" aria-label="Partner handoff">
+        <h2 className="font-display text-2xl">{handoff === "a" ? `Hand the device to ${names.b}` : "Ready to compare together"}</h2>
+        <p className="mt-3 text-sm text-muted">Answers are saved on this device. Leave room for a private answer. Skipped items remain no; finishing a sheet is not consent.</p>
+        <Button className="mt-4" onClick={() => { setTab(handoff === "a" ? "b" : "together"); setHandoff(null); }}>{handoff === "a" ? `Continue as ${names.b}` : "Compare together"}</Button>
+      </section> : tab === "together" ? <Together /> : <PartnerSheet key={tab} side={tab} onDone={() => setHandoff(tab)} />}
       <TonightNext stage="Practice" onContinue={applyLatestSharedAnswers} />
     </div>
   );
 }
 
-function PartnerSheet({ side }: { side: Side }) {
+function PartnerSheet({ side, onDone }: { side: Side; onDone: () => void }) {
   const items = useNegotiate((s) => s.items);
   const name = useBoundaries((s) => s.names[side]);
   const answers = useBoundaries((s) => s.answers[side]);
@@ -69,6 +75,15 @@ function PartnerSheet({ side }: { side: Side }) {
   const setAnswer = useBoundaries((s) => s.setAnswer);
   const setNote = useBoundaries((s) => s.setNote);
   const clearSide = useBoundaries((s) => s.clearSide);
+  const [groupIndex, setGroupIndex] = useState(0);
+  const groups = groupBoundaryItems(items);
+  const index = Math.min(groupIndex, Math.max(0, groups.length - 1));
+  const group = groups[index];
+  const groupTitle = useRef<HTMLHeadingElement>(null);
+  const changeGroup = (next: number) => {
+    setGroupIndex(next);
+    requestAnimationFrame(() => groupTitle.current?.focus());
+  };
   const answered = items.filter((i) => answers[i.id]).length;
   return (
     <section className="mt-6" aria-label={`${name}'s answers`}>
@@ -83,8 +98,10 @@ function PartnerSheet({ side }: { side: Side }) {
       <p className="mt-4 text-xs text-muted">
         {answered} of {items.length} answered. Skipped rows count as no.
       </p>
+      <h2 ref={groupTitle} tabIndex={-1} className="mt-4 font-display text-2xl">Group {groups.length ? index + 1 : 0} of {groups.length}: {group?.title ?? "No topics"}</h2>
+      <progress aria-label="Current topic group" className="mt-3 h-2 w-full accent-accent" value={groups.length ? index + 1 : 0} max={Math.max(1, groups.length)} />
       <ul className="mt-3 space-y-2">
-        {items.map((i) => {
+        {(group?.items ?? []).map((i) => {
           const locked = LOCKED_NO.has(i.id);
           const current = locked ? "no" : answers[i.id];
           return (
@@ -115,6 +132,10 @@ function PartnerSheet({ side }: { side: Side }) {
           );
         })}
       </ul>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button variant="outline" disabled={index === 0} onClick={() => changeGroup(index - 1)}>Back</Button>
+        <Button onClick={() => index < groups.length - 1 ? changeGroup(index + 1) : onDone()}>{index < groups.length - 1 ? "Next topic" : "Finish this sheet"}</Button>
+      </div>
       <label className="mt-6 block text-sm">
         <span className="text-muted">Health notes (injuries, meds, joints, anything that numbs easily)</span>
         <textarea

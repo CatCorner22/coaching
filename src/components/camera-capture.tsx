@@ -87,14 +87,6 @@ const EMPTY_PERMISSIONS: Record<PermissionKey, boolean> = {
   activity: false,
   recording: false,
 };
-// The preview <video> below renders inside a fixed 3:4 box with
-// object-contain, so a stream that isn't 3:4 letterboxes: part of the sensor
-// frame is visible along one axis at full extent even when zoomed. The crop
-// passed to capture and to the live meter must model that same box, or a
-// zoomed capture of a 16:9 stream keeps less than the user could see.
-// Tied to the aspect-[3/4] class on the <video> element.
-const CAPTURE_PREVIEW_ASPECT = 3 / 4;
-
 const BATCH_PERMISSION_MAX_AGE_MS = 60 * 60 * 1000;
 
 type Guide = "equipment" | "context" | "detail" | "label";
@@ -642,7 +634,7 @@ export const CameraCapture = memo(function CameraCapture({
         if (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !v.videoWidth) {
           throw new Error("The camera dropped the live frame.");
         }
-        frames.push(await processMediaFrame(v, 1600, 240, 0.82, null, digitalZoom, CAPTURE_PREVIEW_ASPECT));
+        frames.push(await processMediaFrame(v, 1600, 240, 0.82, null, digitalZoom, v.videoWidth / v.videoHeight));
       }
       const observed = frames.map((frame) => ({
         frame,
@@ -1005,7 +997,7 @@ export const CameraCapture = memo(function CameraCapture({
       const video = videoRef.current;
       if (!video || cancelled) return;
       const digitalZoom = zoomCapsRef.current ? 1 : Math.max(1, zoomRef.current);
-      const quality = scoreLivePreview(video, digitalZoom, CAPTURE_PREVIEW_ASPECT);
+      const quality = scoreLivePreview(video, digitalZoom, video.videoWidth / video.videoHeight);
       if (quality && !cancelled) setLiveQuality(quality);
     };
     tick();
@@ -1151,7 +1143,7 @@ export const CameraCapture = memo(function CameraCapture({
       <div className="relative overflow-hidden rounded-lg bg-elevated">
         <video
           ref={videoRef}
-          className={cn("aspect-[3/4] w-full object-contain", !live && "hidden")}
+          className={cn("h-auto w-full object-contain", !live && "hidden")}
           style={{
             transform: [
               facing === "user" ? "scaleX(-1)" : "",
@@ -1175,7 +1167,7 @@ export const CameraCapture = memo(function CameraCapture({
           </div>
         )}
         {!live && (
-          <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 bg-elevated">
+          <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 bg-elevated">
             <div className="absolute inset-0 bg-bg/70" />
             <Camera className="relative size-8 text-muted" />
             <p className="relative px-6 text-center text-sm text-muted">

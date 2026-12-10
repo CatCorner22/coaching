@@ -26,6 +26,7 @@ export function ReflectionForm({ entry, tie, sessionId, onSaved, onCancel }: {
   const [revision, setRevision] = useState(entry?.updatedAt ?? entry?.at ?? 0);
   return (
     <form aria-label={entry ? "Edit reflection" : "Add reflection"}
+      onChange={() => setError((current) => current === "Write at least one reflection before saving." ? "" : current)}
       className="mt-6 space-y-4 rounded-lg border border-border bg-surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
