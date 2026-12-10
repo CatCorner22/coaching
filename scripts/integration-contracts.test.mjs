@@ -130,8 +130,8 @@ test("a cancelled photo import cannot commit after its decoder resolves", () => 
 
 test("guided review respects per-step and lesson limits", () => {
   const studio = read("src/routes/studio.tsx");
-  assert.match(studio, /missingStepLimits\(step, items\)/);
-  assert.match(studio, /missingTieLimits\(tie\.slug, items\)/);
+  assert.match(studio, /practiceLessonBlocked\(\{ tie, knot, stepIndex, items \}\)/);
+  assert.match(read("src/lib/studio/practice.ts"), /missingTieLimits\(tie\.slug, items\)/);
   assert.match(studio, /blocked=\{blocked\}/);
   const review = read("src/components/guided-step-review.tsx");
   assert.match(review, /!blocked \|\| q\.kind === "body"/);
@@ -148,7 +148,8 @@ test("instructor-only entries cannot route into Studio", () => {
   assert.match(plan, /Instructor route · Studio unavailable/);
 
   const studio = read("src/routes/studio.tsx");
-  assert.match(studio, /tieShape\(tie\) === "instructor"/);
+  assert.match(studio, /practiceLessonBlocked/);
+  assert.match(read("src/lib/studio/practice.ts"), /tieShape\(tie\) === "instructor"/);
   assert.match(studio, /TIES\.filter\(\(t\) => tieShape\(t\) !== "instructor"\)/);
 });
 
@@ -492,6 +493,12 @@ test("go-live hardening holds: preload, sw deadline, safe ids, pool guard, lesso
     /if \(busyEpochRef\.current === epoch\) setBusyState\(false\);/,
   );
   assert.match(read("src/lib/voice/play.ts"), /if \(generation !== playbackGeneration\) return;/);
+});
+
+test("Studio disarms browser recognition on stop and before reset", () => {
+  const studio = read("src/routes/studio.tsx");
+  assert.match(studio, /if \(session\.stopped\) setMicArmed\(false\);\s*\}, \[session\.stopped\]\)/);
+  assert.match(studio, /setMicArmed\(false\);\s*session\.reset\(\)/);
 });
 
 test("review round: narration keys on lesson identity, shared voice loads survive, imports outstamp", () => {

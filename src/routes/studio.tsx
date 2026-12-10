@@ -70,6 +70,9 @@ function StudioPage() {
     return () => window.clearInterval(id);
   }, [session.startedAt, session.stopped]);
   useEffect(() => {
+    if (session.stopped) setMicArmed(false);
+  }, [session.stopped]);
+  useEffect(() => {
     if (!settings.listen || !micArmed || session.stopped) return;
     return listenForWords(
       [settings.safeword, settings.yellowWord, "red", "yellow"],
@@ -176,6 +179,7 @@ function StudioPage() {
           <Button
             variant="outline"
             onClick={() => {
+              setMicArmed(false);
               session.reset();
               setReviewEpoch((n) => n + 1);
             }}
