@@ -5,6 +5,67 @@ import { normalizeCompleted } from "./learn-progress.ts";
 import { mergeJournalEntriesById, unionRemovedIds } from "./persist.ts";
 import { normalizeNegotiationItems } from "./negotiate.ts";
 
+test("Journal edits preserve newer revisions in either write order and respect deletion", () => {
+  const old = { id: "reflection", at: 1, updatedAt: 10, notes: "Old note" };
+  const fresh = { ...old, updatedAt: 20, notes: "New note" };
+  for (const [incoming, existing] of [[[old], [fresh]], [[fresh], [old]]]) {
+    assert.deepEqual(mergeJournalEntriesById(incoming, existing, [], [])?.entries, [fresh]);
+    assert.deepEqual(mergeJournalEntriesById(incoming, existing, ["reflection"], [])?.entries, []);
+  }
+  const concurrent = { ...fresh, notes: "Another edit" };
+  assert.deepEqual(mergeJournalEntriesById([fresh], [concurrent], [], []), mergeJournalEntriesById([concurrent], [fresh], [], []));
+});
+
+test("local reflections validate empty input, edit with revision checks, survive import and cannot revive deletion", async () => {
+  const { useJournal } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [], nerveHits: 0 });
+  const reflection = { partnerA: "Relaxed", partnerB: "Wanted space", aftercareGiven: "Water", aftercareNeeded: "Warmth", followUp: "Check in tomorrow", sessionId: "tonight-1" };
+  const id = useJournal.getState().addReflection({ notes: " Empty-prop practice ", tieSlug: "single-column", reflection });
+  const entry = useJournal.getState().entries[0];
+  assert.equal(entry.notes, "Empty-prop practice");
+  assert.deepEqual(entry.reflection, reflection);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Updated practice", reflection }), true);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Stale draft", reflection }), false);
+  assert.equal(useJournal.getState().entries[0].notes, "Updated practice");
+  useJournal.getState().remove(id);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Deleted draft", reflection }), false);
+  useJournal.getState().importEntries([entry], []);
+  assert.equal(useJournal.getState().entries.length, 0);
+  assert.throws(() => useJournal.getState().addReflection({ notes: " ", reflection: { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "" } }), /at least one/);
+  assert.throws(() => useJournal.getState().addReflection({ notes: "", reflection: null as never }), /at least one/);
+  const restored = { ...entry, id: "restored", reflection: { ...reflection, partnerA: "x".repeat(800) } };
+  useJournal.getState().importEntries([restored], []);
+  assert.equal(useJournal.getState().entries[0].reflection?.partnerA.length, 400);
+  assert.equal(useJournal.getState().entries[0].reflection?.sessionId, "tonight-1");
+});
+
+test("tonight follows all five stages, retains its tie, completes only its current reflection, and restarts with a new identity", async () => {
+  const { useTonight, TONIGHT_STAGES, normalizeTonight } = await import("./tonight.ts");
+  useTonight.setState({ tonight: null });
+  useTonight.getState().begin();
+  const id = useTonight.getState().tonight!.id;
+  for (const stage of TONIGHT_STAGES) {
+    useTonight.getState().advance(stage, stage === "Negotiate" ? "single-column" : undefined);
+    assert.equal(useTonight.getState().tonight?.stage, stage);
+    assert.equal(useTonight.getState().tonight?.id, id);
+  }
+  assert.equal(useTonight.getState().tonight?.tieSlug, "single-column");
+  useTonight.getState().finish("other-session");
+  assert.equal(useTonight.getState().tonight?.completedAt, undefined);
+  useTonight.getState().finish(id);
+  assert.ok(useTonight.getState().tonight?.completedAt);
+  const saved = useTonight.getState().tonight;
+  assert.deepEqual(normalizeTonight(JSON.parse(JSON.stringify(saved))), saved);
+  useTonight.getState().advance("Practice", null);
+  assert.equal(useTonight.getState().tonight?.tieSlug, undefined);
+  useTonight.getState().finish(id);
+  assert.equal(useTonight.getState().tonight?.stage, "Practice");
+  useTonight.getState().begin();
+  assert.notEqual(useTonight.getState().tonight?.id, id);
+  assert.equal(useTonight.getState().tonight?.stage, "Plan");
+  for (const invalid of [null, {}, { ...saved, stage: "unsafe" }, { ...saved, updatedAt: Infinity }]) assert.equal(normalizeTonight(invalid), null);
+});
+
 test("learn progress survives a persisted map of the wrong shape", () => {
   assert.deepEqual(normalizeCompleted({ "tie:karada": 3 }), {});
   assert.deepEqual(normalizeCompleted({ "tie:karada": [2, 0, 0, "1", null] }), {

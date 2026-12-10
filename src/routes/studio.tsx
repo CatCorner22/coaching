@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CameraCapture, type CaptureResult } from "@/components/camera-capture";
 import { GuidedStepReview } from "@/components/guided-step-review";
 import { CapturedReferences } from "@/components/captured-references";
+import { TonightNext } from "@/components/tonight-next";
 import { LearnMediaPanel } from "@/components/learn/learn-media";
 import { Button } from "@/components/ui/button";
 import { getAcademyKnot, getAcademyTie, KNOTS, TIES } from "@/lib/kb";
@@ -348,6 +349,7 @@ function StudioPage() {
           </p>
         </section>
       )}
+      <TonightNext stage="Aftercare" tieSlug={kind === "tie" ? slug : null} />
     </div>
   );
 }

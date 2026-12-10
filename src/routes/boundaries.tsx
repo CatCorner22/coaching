@@ -5,6 +5,7 @@ import { combineRanks, needsTalk } from "@/lib/boundaries/combine";
 import { useBoundaries, type Side } from "@/lib/stores/boundaries";
 import { LOCKED_NO, useNegotiate, type Rank } from "@/lib/stores/negotiate";
 import { cn } from "@/lib/utils";
+import { TonightNext } from "@/components/tonight-next";
 
 export const Route = createFileRoute("/boundaries")({
   ssr: false,
@@ -47,6 +48,7 @@ function BoundariesPage() {
         ))}
       </div>
       {tab === "together" ? <Together /> : <PartnerSheet key={tab} side={tab} />}
+      <TonightNext stage="Practice" />
     </div>
   );
 }

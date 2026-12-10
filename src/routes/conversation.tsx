@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CONVERSATION_GUIDE } from "@/lib/boundaries/conversation";
+import { TonightNext } from "@/components/tonight-next";
 
 export const Route = createFileRoute("/conversation")({ component: ConversationPage });
 
@@ -35,6 +36,7 @@ function ConversationPage() {
         <Link to="/aftercare" className="underline">Aftercare</Link>
         <Link to="/journal" className="underline">Journal</Link>
       </div>
+      <TonightNext stage="Negotiate" boundaries />
     </div>
   );
 }

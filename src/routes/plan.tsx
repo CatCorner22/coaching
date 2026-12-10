@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SEQUENCES, TIES, getTie } from "@/lib/kb";
 import { tieShape, tieShapeLabel } from "@/lib/kb/tie-factories";
 import { usePlanner } from "@/lib/stores/planner";
+import { TonightNext } from "@/components/tonight-next";
 
 export const Route = createFileRoute("/plan")({
   validateSearch: (s: Record<string, unknown>): { seq?: string } => ({
@@ -89,16 +90,13 @@ function PlanPage() {
         ))}
       </select>
       {firstTie && firstTie.minutes[1] > 0 ? (
-        <Button asChild className="mt-6">
-          <Link to="/studio" search={{ tie: firstTie.slug }}>
-            Open limited observation—not coaching
-          </Link>
-        </Button>
+        <p className="mt-6 text-sm text-muted">Selected for tonight: {firstTie.name}. First, review your current agreements together.</p>
       ) : firstTie ? (
         <Button className="mt-6" disabled>
           Instructor route · Studio unavailable
         </Button>
       ) : null}
+      <TonightNext stage="Negotiate" tieSlug={firstTie?.slug ?? null} />
     </div>
   );
 }
