@@ -4,6 +4,7 @@ import { tieShape } from "@/lib/kb/tie-factories";
 import { TIES } from "@/lib/kb/ties";
 import { getAcademyKnot, getAcademyTie } from "@/lib/kb/academy";
 import { practiceLessonBlocked } from "./practice.ts";
+import { initialStudioSelection } from "./selection.ts";
 import { normalizeNegotiationItems, type NegItem, type Rank } from "@/lib/stores/negotiate";
 import {
   buildStudioNegotiationPolicy,
@@ -18,6 +19,17 @@ import {
 function item(id: string, rank: Rank): NegItem {
   return { id, label: id, rank };
 }
+
+test("Studio resumes shared context but explicit tie links start at their own first step", () => {
+  const last = { kind: "knot" as const, slug: "somerville-bowline", step: 4 };
+  const session = { tieSlug: "single-column", stepIndex: 2 };
+  assert.deepEqual(initialStudioSelection({}, session, last), { selection: "tie:single-column", step: 2 });
+  assert.deepEqual(initialStudioSelection({ tie: "double-column" }, session, last), { selection: "tie:double-column", step: 0 });
+  assert.equal(initialStudioSelection({ tie: "single-column", step: 1 }, session, last).step, 1);
+  assert.deepEqual(initialStudioSelection({}, { knotSlug: "overhand", stepIndex: 1 }, last), { selection: "knot:overhand", step: 1 });
+  assert.equal(initialStudioSelection({}, { stepIndex: 0 }, last).step, 4);
+  assert.deepEqual(initialStudioSelection({}, { stepIndex: 0 }), { selection: "knot:somerville-bowline", step: 0 });
+});
 
 test("practice gates apply to Rig, refused ties and instructor-only knots", () => {
   const tie = getAcademyTie("single-column")!;

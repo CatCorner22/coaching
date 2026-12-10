@@ -11,6 +11,7 @@ import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSession } from "@/lib/stores/session";
 import { useSettings } from "@/lib/stores/settings";
 import { practiceLessonBlocked } from "@/lib/studio/practice";
+import { initialStudioSelection } from "@/lib/studio/selection";
 import { formatDuration } from "@/lib/utils";
 import { listenForWords } from "@/lib/voice/listen";
 import { playCoachVoice, stopCoachVoice } from "@/lib/voice/play";
@@ -32,14 +33,9 @@ export const Route = createFileRoute("/studio")({
 function StudioPage() {
   const search = Route.useSearch();
   const last = useLearnProgress((s) => s.last);
-  const [selection, setSelection] = useState(() =>
-    search.tie
-      ? `tie:${search.tie}`
-      : last
-        ? `${last.kind}:${last.slug}`
-        : "knot:somerville-bowline",
-  );
-  const [chosenStep, setChosenStep] = useState(() => search.step ?? last?.step ?? 0);
+  const [initial] = useState(() => initialStudioSelection(search, useSession.getState(), last));
+  const [selection, setSelection] = useState(initial.selection);
+  const [chosenStep, setChosenStep] = useState(initial.step);
   const [capture, setCapture] = useState<CaptureResult | null>(null);
   const [reviewEpoch, setReviewEpoch] = useState(0);
   const [micArmed, setMicArmed] = useState(false);
@@ -61,8 +57,10 @@ function StudioPage() {
   const contextKey = `${selection}:${stepIndex}:${JSON.stringify(items.map((i) => [i.id, i.rank]))}:${reviewEpoch}`;
   useEffect(() => {
     if (blocked) return;
-    useSession.getState().setTie(kind === "tie" ? slug : undefined);
-    useSession.getState().setStep(stepIndex);
+    const state = useSession.getState();
+    if (kind === "tie" && state.tieSlug !== slug) state.setTie(slug);
+    if (kind === "knot" && state.knotSlug !== slug) state.setKnot(slug);
+    if (useSession.getState().stepIndex !== stepIndex) state.setStep(stepIndex);
   }, [kind, slug, stepIndex, blocked]);
   useEffect(() => {
     if (!session.startedAt || session.stopped) return;

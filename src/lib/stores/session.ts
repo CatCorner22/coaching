@@ -31,6 +31,7 @@ const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 type PersistedSession = Pick<
   SessionState,
   | "tieSlug"
+  | "knotSlug"
   | "furnitureSlug"
   | "stepIndex"
   | "startedAt"
@@ -161,6 +162,7 @@ export function withinSessionWindow(snapshot: Partial<PersistedSession>): boolea
 
 type SessionState = {
   tieSlug?: string;
+  knotSlug?: string;
   furnitureSlug?: string;
   stepIndex: number;
   startedAt: number | null;
@@ -180,6 +182,7 @@ type SessionState = {
    */
   yellowAt: number | null;
   setTie: (slug?: string) => void;
+  setKnot: (slug: string) => void;
   setFurniture: (slug?: string) => void;
   setStep: (n: number) => void;
   start: () => void;
@@ -207,8 +210,13 @@ export const useSession = create<SessionState>()(
         if (get().stopped) return;
         set({
           tieSlug: slug,
+          knotSlug: undefined,
           stepIndex: 0,
         });
+      },
+      setKnot: (slug) => {
+        if (get().stopped) return;
+        set({ tieSlug: undefined, knotSlug: slug, stepIndex: 0 });
       },
       setFurniture: (slug) => {
         if (get().stopped) return;
@@ -266,6 +274,7 @@ export const useSession = create<SessionState>()(
       }),
       partialize: (state): PersistedSession => ({
         tieSlug: state.tieSlug,
+        knotSlug: state.knotSlug,
         furnitureSlug: state.furnitureSlug,
         stepIndex: state.stepIndex,
         startedAt: state.startedAt,
@@ -285,6 +294,7 @@ export const useSession = create<SessionState>()(
         return {
           ...current,
           tieSlug: typeof snapshot.tieSlug === "string" ? snapshot.tieSlug : undefined,
+          knotSlug: typeof snapshot.knotSlug === "string" ? snapshot.knotSlug : undefined,
           furnitureSlug:
             typeof snapshot.furnitureSlug === "string" ? snapshot.furnitureSlug : undefined,
           stepIndex:
