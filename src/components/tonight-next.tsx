@@ -3,16 +3,16 @@ import { Button } from "@/components/ui/button";
 import { useTonight, type TonightStage } from "@/lib/stores/tonight";
 
 type TonightNextProps = {
-  stage: TonightStage; tieSlug?: string | null; boundaries?: boolean;
+  stage: TonightStage; tieSlug?: string | null; boundaries?: boolean; onContinue?: () => void;
 };
 
 export function TonightNext(props: TonightNextProps) {
   return <ClientOnly><TonightNextContent {...props} /></ClientOnly>;
 }
 
-function TonightNextContent({ stage, tieSlug, boundaries = false }: TonightNextProps) {
+function TonightNextContent({ stage, tieSlug, boundaries = false, onContinue }: TonightNextProps) {
   const tonight = useTonight((s) => s.tonight);
-  const advance = () => useTonight.getState().advance(stage, tieSlug);
+  const advance = () => { onContinue?.(); useTonight.getState().advance(stage, tieSlug); };
   const label = boundaries ? "Next: Review boundaries" : `Next: ${stage}`;
   const effectiveTie = tieSlug === undefined ? tonight?.tieSlug : tieSlug || undefined;
   const link = stage === "Reflect"

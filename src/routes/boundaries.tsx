@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { combineRanks, needsTalk } from "@/lib/boundaries/combine";
+import { combineRanks, needsTalk, sharedBoundaryRanks } from "@/lib/boundaries/combine";
 import { useBoundaries, type Side } from "@/lib/stores/boundaries";
 import { LOCKED_NO, useNegotiate, type Rank } from "@/lib/stores/negotiate";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,13 @@ export const Route = createFileRoute("/boundaries")({
 
 type Tab = Side | "together";
 const RANKS: Rank[] = ["yes", "maybe", "no"];
+
+function applyLatestSharedAnswers() {
+  void useBoundaries.persist.rehydrate();
+  void useNegotiate.persist.rehydrate();
+  const { items, setRank } = useNegotiate.getState();
+  for (const row of sharedBoundaryRanks(items, useBoundaries.getState().answers, LOCKED_NO)) setRank(row.id, row.rank);
+}
 
 function rankClass(active: boolean, r: Rank) {
   if (!active) return "text-muted";
@@ -48,7 +55,7 @@ function BoundariesPage() {
         ))}
       </div>
       {tab === "together" ? <Together /> : <PartnerSheet key={tab} side={tab} />}
-      <TonightNext stage="Practice" />
+      <TonightNext stage="Practice" onContinue={applyLatestSharedAnswers} />
     </div>
   );
 }
@@ -135,7 +142,6 @@ function PartnerSheet({ side }: { side: Side }) {
 
 function Together() {
   const items = useNegotiate((s) => s.items);
-  const setRank = useNegotiate((s) => s.setRank);
   const names = useBoundaries((s) => s.names);
   const answers = useBoundaries((s) => s.answers);
   const notes = useBoundaries((s) => s.notes);
@@ -148,7 +154,7 @@ function Together() {
   const yes = rows.filter((r) => r.shared === "yes");
   const talk = rows.filter((r) => r.talk);
   const apply = () => {
-    for (const r of rows) setRank(r.id, r.shared);
+    applyLatestSharedAnswers();
     setApplied(true);
   };
   return (

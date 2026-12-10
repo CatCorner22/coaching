@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { combineRanks, needsTalk } from "./combine.ts";
+import { combineRanks, needsTalk, sharedBoundaryRanks } from "./combine.ts";
+
+test("practice uses the latest shared answers including no, unanswered, custom and locked limits", () => {
+  const items = [{ id: "cuffs" }, { id: "missing" }, { id: "neck" }, { id: "custom" }];
+  assert.deepEqual(sharedBoundaryRanks(items, { a: { cuffs: "no", neck: "yes", custom: "yes" }, b: { cuffs: "yes", neck: "yes", custom: "yes" } }, new Set(["neck"])),
+    [{ id: "cuffs", rank: "no" }, { id: "missing", rank: "no" }, { id: "neck", rank: "no" }, { id: "custom", rank: "yes" }]);
+});
 
 test("both yes is yes", () => assert.equal(combineRanks("yes", "yes"), "yes"));
 test("yes and maybe is maybe", () => assert.equal(combineRanks("yes", "maybe"), "maybe"));
