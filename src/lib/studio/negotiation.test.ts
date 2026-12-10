@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { tieShape } from "@/lib/kb/tie-factories";
 import { TIES } from "@/lib/kb/ties";
 import { getAcademyKnot, getAcademyTie } from "@/lib/kb/academy";
-import { practiceLessonBlocked } from "./practice.ts";
+import { practiceLessonBlocked, practiceLessonWithheld } from "./practice.ts";
 import { initialStudioSelection } from "./selection.ts";
 import { normalizeNegotiationItems, type NegItem, type Rank } from "@/lib/stores/negotiate";
 import {
@@ -19,6 +19,18 @@ import {
 function item(id: string, rank: Rank): NegItem {
   return { id, label: id, rank };
 }
+
+test("an unagreed optional step withholds instructions, not its allowed lesson identity", () => {
+  const tie = getAcademyTie("karada")!;
+  const stepIndex = tie.steps.findIndex((step) => step.limitIds?.includes("crotch"));
+  assert.ok(stepIndex > 0);
+  const items = [item("torso", "yes"), item("crotch", "no")];
+  assert.equal(practiceLessonWithheld({ tie, items }), false);
+  assert.equal(practiceLessonBlocked({ tie, stepIndex, items }), true);
+  assert.equal(practiceLessonBlocked({ tie, stepIndex: stepIndex - 1, items }), false);
+  assert.equal(practiceLessonBlocked({ tie, stepIndex: stepIndex + 1, items }), false);
+  assert.equal(practiceLessonWithheld({ tie, items: [] }), true);
+});
 
 test("Studio resumes shared context but explicit tie links start at their own first step", () => {
   const last = { kind: "knot" as const, slug: "somerville-bowline", step: 4 };

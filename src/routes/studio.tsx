@@ -11,7 +11,7 @@ import { useLearnProgress } from "@/lib/stores/learn-progress";
 import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSession } from "@/lib/stores/session";
 import { useSettings } from "@/lib/stores/settings";
-import { practiceLessonBlocked } from "@/lib/studio/practice";
+import { practiceLessonBlocked, practiceLessonWithheld } from "@/lib/studio/practice";
 import { initialStudioSelection } from "@/lib/studio/selection";
 import { formatDuration } from "@/lib/utils";
 import { listenForWords } from "@/lib/voice/listen";
@@ -52,20 +52,22 @@ function StudioPage() {
   const stepIndex = Math.min(chosenStep, Math.max(0, (lesson?.steps.length ?? 1) - 1));
   const step = lesson?.steps[stepIndex];
   const blocked = practiceLessonBlocked({ tie, knot, stepIndex, items });
+  const lessonWithheld = practiceLessonWithheld({ tie, knot, items });
   const photosApproved = items.some((i) => i.id === "photos" && i.rank === "yes");
   const voiceApproved = items.some((i) => i.id === "voice" && i.rank === "yes");
   const cameraAllowed = settings.consented && photosApproved && !session.stopped;
   const contextKey = `${selection}:${stepIndex}:${JSON.stringify(items.map((i) => [i.id, i.rank]))}:${reviewEpoch}`;
   useEffect(() => {
+    if (window.location.pathname.replace(/\/$/, "") !== "/studio") return;
     const state = useSession.getState();
-    if (blocked) {
+    if (lessonWithheld) {
       state.setTie(undefined);
       return;
     }
     if (kind === "tie" && state.tieSlug !== slug) state.setTie(slug);
     if (kind === "knot" && state.knotSlug !== slug) state.setKnot(slug);
     if (useSession.getState().stepIndex !== stepIndex) state.setStep(stepIndex);
-  }, [kind, slug, stepIndex, blocked]);
+  }, [kind, slug, stepIndex, lessonWithheld]);
   useEffect(() => {
     if (!session.startedAt || session.stopped) return;
     const id = window.setInterval(() => useSession.getState().tick(Date.now()), 1000);

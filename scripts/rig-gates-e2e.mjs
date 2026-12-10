@@ -53,6 +53,24 @@ try {
   await b.page.getByText("Rigger", { exact: true }).waitFor();
   console.log("PASS B: withheld optional Rig step hides instructions while Previous and Skip step remain usable");
   await b.context.close();
+
+  const c = await context();
+  await c.page.goto(`${origin}/negotiate`, { waitUntil: "networkidle" });
+  await c.page.locator('[aria-labelledby="neg-label-torso"]').getByRole("button", { name: "yes", exact: true }).click();
+  await c.page.goto(`${origin}/studio?tie=karada&step=4`, { waitUntil: "networkidle" });
+  await c.page.getByRole("combobox").nth(1).selectOption("5");
+  await c.page.getByText("This step is not available for practice", { exact: false }).waitFor();
+  const saved = await c.page.evaluate(() => JSON.parse(localStorage.getItem("knotty-session")).state);
+  assert.equal(saved.tieSlug, "karada");
+  assert.equal(saved.stepIndex, 5);
+  await c.page.getByRole("link", { name: "Rig mode", exact: true }).first().click();
+  await c.page.getByRole("heading", { name: "Step withheld", exact: true }).waitFor();
+  assert.equal(await c.page.getByText("Rigger", { exact: true }).count(), 0);
+  await c.page.getByRole("link", { name: "Exit rig mode", exact: true }).click();
+  assert.equal(await c.page.getByRole("combobox").first().inputValue(), "tie:karada");
+  assert.equal(await c.page.getByRole("combobox").nth(1).inputValue(), "5");
+  console.log("PASS round 3: withheld optional step retains allowed tie and selected step through Rig and back to Studio");
+  await c.context.close();
 } finally {
   await browser.close();
 }
