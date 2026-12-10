@@ -9,12 +9,22 @@ import {
   parseReviewRecord,
   reviewJournalEntry,
   reviewOutcome,
+  reviewActionsBlocked,
   type ReviewAnswer,
 } from "./guided-review.ts";
 import { getAcademyKnot, getAcademyTie } from "./kb/academy.ts";
 import { useJournal } from "./stores/journal.ts";
 
 const tie = getAcademyTie("single-column")!;
+
+test("a stopped session cannot open a fresh actionable review after a remount", () => {
+  assert.equal(reviewActionsBlocked(false, false, false, "self_checks_reported"), false);
+  assert.equal(reviewActionsBlocked(false, true, true, "self_checks_reported"), true);
+  assert.equal(reviewActionsBlocked(false, true, true, "stop_and_release"), true);
+  assert.equal(reviewActionsBlocked(false, true, false, "stop_and_release"), false);
+  assert.equal(reviewActionsBlocked(false, true, false, "self_checks_reported"), true);
+  assert.equal(reviewActionsBlocked(true, false, false, "self_checks_reported"), true);
+});
 const questions = deriveStepQuestions("tie", tie.slug, 0, tie.steps[0]);
 const answers = Object.fromEntries(
   questions.map((q) => [q.id, q.kind === "body" ? "no" : "yes"]),

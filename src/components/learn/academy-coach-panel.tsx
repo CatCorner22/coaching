@@ -1,4 +1,7 @@
 import { AcademyObservePanel } from "./academy-observe-panel";
+import { useEffect } from "react";
+import { useSession } from "@/lib/stores/session";
+import { stopCoachVoice } from "@/lib/voice/play";
 import { AcademyVoiceBar } from "./academy-voice-bar";
 import { LearnMediaPanel } from "./learn-media";
 import { NyxModelPanel } from "./nyx-model-panel";
@@ -47,6 +50,8 @@ export function AcademyCoachPanel({
   knotSlug,
   nyxNudes: nyxNudesProp,
 }: AcademyCoachPanelProps) {
+  const stopped = useSession((s) => s.stopped);
+  useEffect(() => { if (stopped) stopCoachVoice(); }, [stopped]);
   // `??` swallowed an explicit null: instructor routes pass nyxPose={null}
   // precisely to keep the demonstration model off entries the app refuses to
   // teach, and the fallback re-derived a pose for them anyway.
@@ -66,6 +71,7 @@ export function AcademyCoachPanel({
 
   return (
     <div className="space-y-4">
+      {!stopped && <>
       <AcademyVoiceBar step={voice} cloudVoice={cloudVoice} lessonKey={tieSlug ?? knotSlug ?? ""} />
       <NyxNudeStrip poses={nyxNudes} />
       {nyxPose && (
@@ -80,6 +86,7 @@ export function AcademyCoachPanel({
           <LearnMediaPanel media={media} tieContext={tieContext} />
         </div>
       )}
+      </>}
       {showCamera && (
         <AcademyObservePanel
           tie={tie}

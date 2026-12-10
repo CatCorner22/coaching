@@ -25,6 +25,13 @@ export type GuidedReviewRecord = {
   outcome: "stop_and_release" | "redo_step" | "self_checks_reported";
 };
 
+export function reviewActionsBlocked(
+  lessonBlocked: boolean, stopped: boolean, openedStopped: boolean,
+  outcome: GuidedReviewRecord["outcome"],
+): boolean {
+  return lessonBlocked || openedStopped || stopped && outcome !== "stop_and_release";
+}
+
 export function deriveStepQuestions(
   kind: "tie" | "knot",
   slug: string,

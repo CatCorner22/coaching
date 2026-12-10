@@ -1,5 +1,7 @@
 import { ShieldAlert, Volume2 } from "lucide-react";
 import { useId } from "react";
+import { Link } from "@tanstack/react-router";
+import { useSession } from "@/lib/stores/session";
 import { Button } from "@/components/ui/button";
 import { bulletsOrFallback, isSayableAloud } from "@/lib/learn/plain-language";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,18 @@ export function StepCard({
   const sayable = isSayableAloud(speak);
   const doGroupId = useId();
   const checkGroupId = useId();
+  const stopped = useSession((s) => s.stopped);
+
+  if (stopped) return (
+    <section className="rounded-lg border border-danger bg-danger/10 p-5">
+      <h2 className="font-display text-2xl">Practice paused — session stopped</h2>
+      <p className="mt-2">Release restraint and check directly. Instructions remain paused until release and renewed agreement.</p>
+      <div className="mt-3 flex flex-wrap gap-4">
+        <Link to="/emergency" className="inline-flex min-h-11 items-center underline">Emergency</Link>
+        <Link to="/studio" className="inline-flex min-h-11 items-center underline">Review stopped session</Link>
+      </div>
+    </section>
+  );
 
   return (
     <article className={cn("academy-step-card easy-read rounded-xl border border-border bg-surface p-5 sm:p-6", className)}>

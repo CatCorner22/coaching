@@ -6,6 +6,7 @@ import {
   deriveStepQuestions,
   reviewJournalEntry,
   reviewOutcome,
+  reviewActionsBlocked,
   type GuidedReviewRecord,
   type ReviewAnswer,
 } from "@/lib/guided-review";
@@ -19,7 +20,7 @@ export function GuidedStepReview({
   name,
   stepIndex,
   step,
-  blocked = false,
+  blocked: lessonBlocked = false,
 }: {
   kind: "tie" | "knot";
   slug: string;
@@ -36,9 +37,12 @@ export function GuidedStepReview({
   const [record, setRecord] = useState<GuidedReviewRecord | null>(null);
   const [status, setStatus] = useState("");
   const stop = useSession((s) => s.stop);
+  const stopped = useSession((s) => s.stopped);
+  const [openedStopped] = useState(stopped);
   const alertRef = useRef<HTMLDivElement>(null);
   const add = useJournal((s) => s.add);
   const outcome = reviewOutcome(questions, answers);
+  const blocked = reviewActionsBlocked(lessonBlocked, stopped, openedStopped, outcome);
   const complete = questions.every((q) => Boolean(answers[q.id]));
   useEffect(() => {
     if (outcome === "stop_and_release") {
@@ -66,7 +70,7 @@ export function GuidedStepReview({
         You review; the app guides. Ask directly. Nothing defaults to yes or normal. These are
         self-reported answers, not proof of correct tying or safety clearance.
       </p>
-      {outcome === "stop_and_release" && (
+      {(stopped || outcome === "stop_and_release") && (
         <div
           ref={alertRef}
           tabIndex={-1}
@@ -92,7 +96,7 @@ export function GuidedStepReview({
           </div>
         </div>
       )}
-      {outcome === "redo_step" && (
+      {!stopped && outcome === "redo_step" && (
         <div role="status" className="rounded-lg border border-warn p-4">
           <h3 className="font-display text-xl">Redo this step</h3>
           <p>{"rigger" in step ? step.rigger : (step.do ?? step.body)}</p>
