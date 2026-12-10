@@ -16,6 +16,16 @@ test("Journal edits preserve newer revisions in either write order and respect d
   assert.deepEqual(mergeJournalEntriesById([fresh], [concurrent], [], []), mergeJournalEntriesById([concurrent], [fresh], [], []));
 });
 
+test("restoring a newer backup keeps the local reflection and truthfully reports already present", async () => {
+  const { useJournal } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [], nerveHits: 0 });
+  useJournal.getState().addReflection({ notes: "Local edit", reflection: { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "" } });
+  const local = useJournal.getState().entries[0];
+  const result = useJournal.getState().importEntries([{ ...local, notes: "Later backup edit", updatedAt: local.updatedAt! + 100 }], []);
+  assert.equal(result.alreadyPresent, 1);
+  assert.equal(useJournal.getState().entries[0].notes, "Local edit");
+});
+
 test("local reflections validate empty input, edit with revision checks, survive import and cannot revive deletion", async () => {
   const { useJournal } = await import("./journal.ts");
   useJournal.setState({ entries: [], removedIds: [], nerveHits: 0 });

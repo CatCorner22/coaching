@@ -141,6 +141,7 @@ export function JournalBackupPanel() {
   return (
     <section className="mt-6 rounded-lg border border-border bg-surface p-4">
       <h2 className="text-sm font-medium text-fg">Encrypted backup</h2>
+      <p className="mt-2 text-sm text-muted">Restoring keeps this device's existing version when an entry is already here, even if the backup was edited later.</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         Exports the journal as a single passphrase-encrypted file, so a backup sitting in a
         downloads folder or synced to cloud storage is not readable plaintext. Restoring merges

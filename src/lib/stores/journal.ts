@@ -195,7 +195,7 @@ export const useJournal = create<JournalState>()(
           .map(normalizeJournalEntry)
           .filter((entry): entry is JournalEntry => entry !== null);
         const merged = mergeJournalEntriesById(
-          normalized,
+          normalized.filter((row) => !existing.some((local) => local.id === row.id)),
           existing,
           incomingRemoved,
           existingRemoved,
