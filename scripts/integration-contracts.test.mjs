@@ -466,6 +466,11 @@ test("go-live hardening holds: preload, sw deadline, safe ids, pool guard, lesso
   // the cached card.
   assert.match(read("src/router.tsx"), /defaultPreload: "intent"/);
   assert.match(read("src/components/app-shell.tsx"), /preloadRoute\(\{ to: "\/emergency" \}\)/);
+  for (const to of ["/checkin", "/aftercare", "/nerves", "/safety", "/studio", "/rig"]) {
+    assert.ok(read("src/components/app-shell.tsx").includes(`"${to}"`));
+  }
+  assert.match(read("src/components/app-shell.tsx"), /useCheckIn\.getState\(\)\.logs\.length\) event\.preventDefault\(\)/);
+  assert.match(read("src/components/app-shell.tsx"), /addEventListener\("vite:preloadError", preserveCheckIns\)/);
   const sw = read("public/sw.js");
   assert.match(sw, /fetchWithDeadline\(request, 3000\)/);
   assert.match(sw, /refillPrecacheIfMissing/);

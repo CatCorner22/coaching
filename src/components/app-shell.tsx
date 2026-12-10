@@ -9,6 +9,7 @@ import { authEnabled } from "@/lib/auth/enabled";
 import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
 import { isActive, MORE, NAV, routeTitle } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { useCheckIn } from "@/lib/stores/checkin";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -24,15 +25,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void registerEmergencyWorker();
   }, []);
-  // The Emergency route's chunk must be resident BEFORE connectivity is
-  // needed: its link lives behind the More sheet, so viewport preloading
-  // never sees it until the sheet opens — which mid-scene is exactly when
-  // the network may already be gone. With the chunk in memory an offline
-  // Emergency tap renders the full page instead of leaning on the
-  // once-per-tab document-reload rescue.
+  useEffect(() => {
+    const preserveCheckIns = (event: Event) => {
+      if (useCheckIn.getState().logs.length) event.preventDefault();
+    };
+    window.addEventListener("vite:preloadError", preserveCheckIns);
+    return () => window.removeEventListener("vite:preloadError", preserveCheckIns);
+  }, []);
+  // Scene-time routes must be resident before connectivity is lost.
   const router = useRouter();
   useEffect(() => {
     void router.preloadRoute({ to: "/emergency" }).catch(() => undefined);
+    for (const to of ["/checkin", "/aftercare", "/nerves", "/safety", "/studio", "/rig"] as const) {
+      void router.preloadRoute({ to }).catch(() => undefined);
+    }
   }, [router]);
   // Never leave the sheet covering the screen after a navigation.
   useEffect(() => setMoreOpen(false), [pathname]);
