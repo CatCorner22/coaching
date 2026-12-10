@@ -248,7 +248,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.to}
                 to={item.to}
-                aria-label={item.label}
+                aria-label={item.to === "/knowledge" ? "Guides, knowledge base" : item.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md text-[10px]",

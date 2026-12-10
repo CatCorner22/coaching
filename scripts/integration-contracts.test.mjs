@@ -495,6 +495,10 @@ test("go-live hardening holds: preload, sw deadline, safe ids, pool guard, lesso
   assert.match(read("src/lib/voice/play.ts"), /if \(generation !== playbackGeneration\) return;/);
 });
 
+test("mobile navigation's accessible name includes its visible Guides label", () => {
+  assert.match(read("src/components/app-shell.tsx"), /aria-label=\{item\.to === "\/knowledge" \? "Guides, knowledge base" : item\.label\}/);
+});
+
 test("Studio disarms browser recognition on stop and before reset", () => {
   const studio = read("src/routes/studio.tsx");
   assert.match(studio, /if \(session\.stopped\) setMicArmed\(false\);\s*\}, \[session\.stopped\]\)/);
