@@ -36,12 +36,14 @@ type PersistedSession = Pick<
   | "stepIndex"
   | "startedAt"
   | "lastCheckAt"
-  | "clockClearedAt"
+  | "clockRevision"
+  | "clockChangedAt"
+  | "resetRevision"
   | "stopped"
   | "stopReason"
   | "stoppedAt"
   | "yellowAt"
->;
+> & { clockClearedAt?: number | null };
 
 /**
  * Skip a write whose payload is byte-identical to the last one. tick() sets
@@ -78,15 +80,62 @@ export function unchangedWriteSkippingStorage<State>(): PersistStorage<State> {
 const numberOr = (value: unknown, fallback: number | null): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
-export function mergeSessionClock(incoming: Partial<PersistedSession>, existing: Partial<PersistedSession> | null): Partial<PersistedSession> {
-  const clockClearedAt = Math.max(numberOr(incoming.clockClearedAt, 0)!, numberOr(existing?.clockClearedAt, 0)!);
-  if (!clockClearedAt) return incoming;
-  const newestStart = Math.max(numberOr(incoming.startedAt, 0)!, numberOr(existing?.startedAt, 0)!);
-  const newestCheck = Math.max(numberOr(incoming.lastCheckAt, 0)!, numberOr(existing?.lastCheckAt, 0)!);
-  const startedAt = newestStart > clockClearedAt ? newestStart : null;
-  const lastCheckAt = newestCheck > clockClearedAt ? newestCheck : null;
-  if (incoming.clockClearedAt === clockClearedAt && incoming.startedAt === startedAt && incoming.lastCheckAt === lastCheckAt) return incoming;
-  return { ...incoming, clockClearedAt, startedAt, lastCheckAt };
+type ClockState = Pick<SessionState, "clockRevision" | "clockChangedAt" | "resetRevision" | "startedAt" | "lastCheckAt">;
+
+const revisionOf = (value: unknown): number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const incrementRevision = (revision: number) => Math.min(Number.MAX_SAFE_INTEGER, revision + 1);
+
+function resetRevisionOf(snapshot?: Partial<PersistedSession> | null): number {
+  const reset = revisionOf(snapshot?.resetRevision);
+  return reset <= revisionOf(snapshot?.clockRevision) ? reset : 0;
+}
+
+function clockOf(snapshot: Partial<PersistedSession> = {}): ClockState {
+  const clockRevision = revisionOf(snapshot.clockRevision) || (numberOr(snapshot.clockClearedAt, 0)! > 0 ? 1 : 0);
+  const clock: ClockState = {
+    clockRevision,
+    clockChangedAt: numberOr(snapshot.clockChangedAt, numberOr(snapshot.clockClearedAt, numberOr(snapshot.startedAt, null))),
+    resetRevision: resetRevisionOf(snapshot),
+    startedAt: numberOr(snapshot.startedAt, null),
+    lastCheckAt: numberOr(snapshot.lastCheckAt, null),
+  };
+  if ((clockRevision || clock.startedAt !== null) && !withinSessionWindow(snapshot)) {
+    // Expiry is a clear event, not an unstamped empty snapshot.
+    return { ...clock, clockRevision: incrementRevision(clockRevision), clockChangedAt: Date.now(), startedAt: null, lastCheckAt: null };
+  }
+  return clock;
+}
+
+function readStoredSession(): Partial<PersistedSession> | null {
+  try {
+    return JSON.parse(safeBrowserStorage().getItem(SESSION_KEY) ?? "null")?.state ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function nextClockRevision(current: Partial<PersistedSession>): number {
+  return incrementRevision(Math.max(clockOf(current).clockRevision, clockOf(readStoredSession() ?? {}).clockRevision));
+}
+
+export function mergeSessionClock(incoming: Partial<PersistedSession>, existing: Partial<PersistedSession> | null): Partial<PersistedSession> & ClockState {
+  const a = clockOf(incoming);
+  const b = clockOf(existing ?? {});
+  let clock = a.clockRevision >= b.clockRevision ? a : b;
+  if (a.clockRevision === b.clockRevision) {
+    if (a.clockRevision > 0 && (a.startedAt === null || b.startedAt === null)) {
+      clock = a.startedAt === null ? a : b;
+    } else if (a.startedAt === null && b.startedAt !== null) {
+      clock = b;
+    }
+    if (a.startedAt === b.startedAt) {
+      clock = { ...clock, lastCheckAt: Math.max(a.lastCheckAt ?? 0, b.lastCheckAt ?? 0) || null };
+    }
+  }
+  clock = { ...clock, resetRevision: Math.max(a.resetRevision, b.resetRevision) };
+  if ((Object.keys(clock) as (keyof ClockState)[]).every((key) => incoming[key] === clock[key])) return incoming as Partial<PersistedSession> & ClockState;
+  return { ...incoming, ...clock };
 }
 
 /**
@@ -102,17 +151,21 @@ export function mergeSessionSafety(
   incoming: Partial<PersistedSession>,
   existing: Partial<PersistedSession> | null,
 ): Partial<PersistedSession> {
-  if (!existing?.stopped) return incoming;
-  if (!withinSessionWindow(existing)) {
-    return { ...incoming, stopped: false, stoppedAt: null, stopReason: undefined };
+  const incomingRevision = revisionOf(incoming.clockRevision);
+  const existingRevision = revisionOf(existing?.clockRevision);
+  if (incoming.stopped && !existing?.stopped && incomingRevision > 0 && resetRevisionOf(existing) > incomingRevision) {
+    return { ...incoming, stopped: false, stoppedAt: null, stopReason: undefined, yellowAt: null };
   }
+  if (!existing?.stopped || !withinSessionWindow(existing)) return incoming;
   const stoppedAt = numberOr(existing.stoppedAt, 0) ?? 0;
   // This tab already knows about a stop at least as new: nothing to restore.
-  if (incoming.stopped === true && (numberOr(incoming.stoppedAt, 0) ?? 0) >= stoppedAt) {
+  if (incoming.stopped === true && (incomingRevision > existingRevision ||
+    (incomingRevision === existingRevision && (numberOr(incoming.stoppedAt, 0) ?? 0) >= stoppedAt))) {
     return incoming;
   }
   const restartedAt = numberOr(incoming.startedAt, 0) ?? 0;
-  const restarted = incoming.stopped !== true && restartedAt > stoppedAt;
+  const restarted = incoming.stopped !== true && (resetRevisionOf(incoming) > existingRevision ||
+    (incoming.clockRevision === undefined && existing.clockRevision === undefined && restartedAt > stoppedAt));
   if (restarted) return incoming;
   return {
     ...incoming,
@@ -139,7 +192,7 @@ function sessionStorage(onStoredStop: () => void): PersistStorage<PersistedSessi
         const raw = safeBrowserStorage().getItem(key);
         if (raw) {
           const existing = (JSON.parse(raw) as { state?: Partial<PersistedSession> })?.state ?? null;
-          const merged = mergeSessionSafety(mergeSessionClock(value.state, existing), existing);
+          const merged = mergeSessionClock(mergeSessionSafety(value.state, existing), existing);
           diverged = merged !== value.state;
           if (diverged) value.state = merged as PersistedSession;
         }
@@ -160,7 +213,7 @@ function sessionStorage(onStoredStop: () => void): PersistStorage<PersistedSessi
 }
 
 export function withinSessionWindow(snapshot: Partial<PersistedSession>): boolean {
-  const marks = [snapshot.startedAt, snapshot.lastCheckAt, snapshot.yellowAt, snapshot.stoppedAt, snapshot.clockClearedAt];
+  const marks = [snapshot.startedAt, snapshot.lastCheckAt, snapshot.yellowAt, snapshot.stoppedAt, snapshot.clockChangedAt, snapshot.clockClearedAt];
   const newest = marks.reduce<number>(
     (best, mark) => (typeof mark === "number" && Number.isFinite(mark) && mark > best ? mark : best),
     0,
@@ -179,7 +232,9 @@ type SessionState = {
   stepIndex: number;
   startedAt: number | null;
   lastCheckAt: number | null;
-  clockClearedAt: number | null;
+  clockRevision: number;
+  clockChangedAt: number | null;
+  resetRevision: number;
   elapsed: number;
   listening: boolean;
   stopped: boolean;
@@ -215,7 +270,9 @@ export const useSession = create<SessionState>()(
       stepIndex: 0,
       startedAt: null,
       lastCheckAt: null,
-      clockClearedAt: null,
+      clockRevision: 0,
+      clockChangedAt: null,
+      resetRevision: 0,
       elapsed: 0,
       listening: false,
       stopped: false,
@@ -243,8 +300,8 @@ export const useSession = create<SessionState>()(
       },
       start: () => {
         if (get().stopped) return;
-        const now = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1);
-        set({ startedAt: now, lastCheckAt: now, elapsed: 0 });
+        const now = Date.now();
+        set({ startedAt: now, lastCheckAt: now, elapsed: 0, clockRevision: nextClockRevision(get()), clockChangedAt: now });
       },
       tick: (now) => {
         const { startedAt, stopped, elapsed } = get();
@@ -256,8 +313,10 @@ export const useSession = create<SessionState>()(
         set({ elapsed: next });
       },
       checked: () => set({ lastCheckAt: Date.now(), yellowAt: null }),
-      stop: (reason) =>
-        set({ stopped: true, stopReason: reason, stoppedAt: Date.now(), yellowAt: null }),
+      stop: (reason) => {
+        const now = Date.now();
+        set({ stopped: true, stopReason: reason, stoppedAt: now, yellowAt: null, clockRevision: nextClockRevision(get()), clockChangedAt: now });
+      },
       flagYellow: () => {
         // A stop already supersedes it, and re-flagging while one stands must not
         // restart the clock on a check-in that has not happened yet.
@@ -268,16 +327,19 @@ export const useSession = create<SessionState>()(
       clearYellow: () => set({ yellowAt: null }),
       clearClock: () => {
         if (get().stopped) return;
-        const clockClearedAt = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1, (get().startedAt ?? 0) + 1, (get().lastCheckAt ?? 0) + 1);
-        set({ startedAt: null, lastCheckAt: null, elapsed: 0, clockClearedAt });
+        set({ startedAt: null, lastCheckAt: null, elapsed: 0, clockRevision: nextClockRevision(get()), clockChangedAt: Date.now() });
       },
       reset: () => {
-        const now = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1, (get().stoppedAt ?? 0) + 1);
+        const now = Date.now();
+        const clockRevision = nextClockRevision(get());
         set({
           stepIndex: 0,
           startedAt: now,
           lastCheckAt: now,
           elapsed: 0,
+          clockRevision,
+          clockChangedAt: now,
+          resetRevision: clockRevision,
           stopped: false,
           stopReason: undefined,
           stoppedAt: null,
@@ -299,7 +361,9 @@ export const useSession = create<SessionState>()(
         stepIndex: state.stepIndex,
         startedAt: state.startedAt,
         lastCheckAt: state.lastCheckAt,
-        clockClearedAt: state.clockClearedAt,
+        clockRevision: state.clockRevision,
+        clockChangedAt: state.clockChangedAt,
+        resetRevision: state.resetRevision,
         stopped: state.stopped,
         stopReason: state.stopReason,
         stoppedAt: state.stoppedAt,
@@ -307,8 +371,11 @@ export const useSession = create<SessionState>()(
       }),
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<PersistedSession>;
-        if (!withinSessionWindow(stored)) return current;
-        const snapshot = mergeSessionSafety(mergeSessionClock(stored, current), current);
+        if (!withinSessionWindow(stored)) {
+          const clock = mergeSessionClock(current, stored);
+          return { ...current, ...clock, elapsed: clock.startedAt === null ? 0 : Math.max(0, Math.floor((Date.now() - clock.startedAt) / 1000)) };
+        }
+        const snapshot = mergeSessionClock(mergeSessionSafety(stored, current), current);
         const startedAt =
           typeof snapshot.startedAt === "number" && Number.isFinite(snapshot.startedAt)
             ? snapshot.startedAt
@@ -324,7 +391,9 @@ export const useSession = create<SessionState>()(
               ? Math.max(0, Math.floor(snapshot.stepIndex))
               : 0,
           startedAt,
-          clockClearedAt: numberOr(snapshot.clockClearedAt, null),
+          clockRevision: snapshot.clockRevision,
+          clockChangedAt: snapshot.clockChangedAt,
+          resetRevision: snapshot.resetRevision,
           lastCheckAt:
             typeof snapshot.lastCheckAt === "number" && Number.isFinite(snapshot.lastCheckAt)
               ? snapshot.lastCheckAt

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { useSession, withinSessionWindow } from "./session.ts";
+import { useSession, withinSessionWindow, mergeSessionClock, mergeSessionSafety } from "./session.ts";
 
 function fresh() {
   useSession.setState({
@@ -9,7 +9,9 @@ function fresh() {
     stepIndex: 0,
     startedAt: null,
     lastCheckAt: null,
-    clockClearedAt: null,
+    clockRevision: 0,
+    clockChangedAt: null,
+    resetRevision: 0,
     elapsed: 0,
     listening: false,
     stopped: false,
@@ -285,4 +287,87 @@ test("clock clears are current snapshots and defeat stale tab clock writes", () 
   assert.ok(restarted.startedAt);
   assert.equal(merge(cleared, restarted).startedAt, restarted.startedAt);
   fresh();
+});
+
+test("a fresh check-in cannot resurrect an expired clock with a legacy clear marker", () => {
+  const old = Date.now() - 13 * 60 * 60_000;
+  const expired = { startedAt: old, lastCheckAt: old, clockClearedAt: old - 1000 };
+  const checked = { startedAt: null, lastCheckAt: Date.now() };
+  assert.equal(mergeSessionClock(checked, expired).startedAt, null);
+});
+
+test("new clocks never inherit future timestamps after a backward correction", () => {
+  fresh();
+  useSession.setState({ startedAt: Date.now() + 60000, lastCheckAt: Date.now() + 61000 });
+  useSession.getState().clearClock();
+  useSession.getState().start();
+  assert.ok(useSession.getState().startedAt! <= Date.now());
+  fresh();
+});
+
+test("a revisioned clear defeats older starts even after a recent check-in", () => {
+  const now = Date.now();
+  const clear = { clockRevision: 4, clockChangedAt: now, startedAt: null, lastCheckAt: null };
+  const stale = { clockRevision: 3, clockChangedAt: now - 1000, startedAt: now - 1000, lastCheckAt: now + 1000 };
+  for (const [incoming, existing] of [[clear, stale], [stale, clear]]) {
+    assert.equal(mergeSessionClock(incoming, existing).startedAt, null);
+    assert.equal(mergeSessionClock(incoming, existing).lastCheckAt, null);
+    assert.equal(mergeSessionClock(incoming, existing).clockRevision, 4);
+  }
+  assert.equal(mergeSessionClock({ ...stale, clockRevision: NaN }, clear).startedAt, null);
+  assert.equal(mergeSessionClock({}, null).startedAt, null);
+});
+
+test("expired hydration retains a clear revision before the first new check-in", () => {
+  fresh();
+  const old = Date.now() - 13 * 60 * 60_000;
+  const expired = { startedAt: old, lastCheckAt: old, clockClearedAt: old - 1000 };
+  const hydrated = useSession.persist.getOptions().merge!(expired, useSession.getState());
+  assert.equal(hydrated.startedAt, null);
+  assert.ok(hydrated.clockRevision > 0);
+  assert.equal(mergeSessionClock({ ...hydrated, lastCheckAt: Date.now() }, expired).startedAt, null);
+});
+
+test("same-millisecond clears and starts order by revision, not future timestamps", () => {
+  fresh();
+  const original = Date.now;
+  const now = original();
+  Date.now = () => now;
+  try {
+    useSession.getState().clearClock();
+    const clear = { ...useSession.getState() };
+    useSession.getState().start();
+    const started = { ...useSession.getState() };
+    assert.equal(started.startedAt, now);
+    assert.ok(started.clockRevision > clear.clockRevision);
+    assert.equal(mergeSessionClock(clear, started).startedAt, now);
+    useSession.getState().tick(now + 5000);
+    assert.equal(useSession.getState().elapsed, 5);
+  } finally {
+    Date.now = original;
+    fresh();
+  }
+});
+
+test("only an explicit reset can supersede a stop after a backward clock correction", () => {
+  fresh();
+  const original = Date.now;
+  const now = original();
+  try {
+    Date.now = () => now;
+    useSession.getState().start();
+    useSession.getState().stop("safeword");
+    const stopped = { ...useSession.getState() };
+    Date.now = () => now - 60000;
+    useSession.getState().reset();
+    const reset = { ...useSession.getState() };
+    assert.equal(reset.startedAt, now - 60000);
+    assert.equal(mergeSessionSafety(reset, stopped).stopped, false);
+    assert.equal(mergeSessionSafety({ ...reset, resetRevision: 0 }, stopped).stopped, true);
+    assert.equal(mergeSessionSafety({ ...reset, resetRevision: reset.clockRevision + 1 }, stopped).stopped, true);
+    assert.equal(mergeSessionSafety(stopped, reset).stopped, false);
+  } finally {
+    Date.now = original;
+    fresh();
+  }
 });
