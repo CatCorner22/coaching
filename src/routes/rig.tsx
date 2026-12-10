@@ -16,6 +16,7 @@ import {
   type WakeLockHandle,
 } from "@/lib/rig";
 import { stopReasonLabel } from "@/lib/stop-reason";
+import { practiceLessonBlocked } from "@/lib/studio/practice";
 import { listenForWords } from "@/lib/voice/listen";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +50,8 @@ function RigPage() {
   const items = useNegotiate((s) => s.items);
 
   const tie = tieSlug ? getTie(tieSlug) : undefined;
-  const step = tie?.steps[stepIndex];
+  const lessonBlocked = practiceLessonBlocked({ tie, stepIndex, items });
+  const step = lessonBlocked ? undefined : tie?.steps[stepIndex];
   const minutes = normalizeCheckMinutes(settings.circulationMins);
 
   // Same 1s driver the Studio uses. `elapsed` re-renders this component, and

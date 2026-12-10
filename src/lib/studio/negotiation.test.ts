@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tieShape } from "@/lib/kb/tie-factories";
 import { TIES } from "@/lib/kb/ties";
+import { getAcademyKnot, getAcademyTie } from "@/lib/kb/academy";
+import { practiceLessonBlocked } from "./practice.ts";
 import { normalizeNegotiationItems, type NegItem, type Rank } from "@/lib/stores/negotiate";
 import {
   buildStudioNegotiationPolicy,
@@ -16,6 +18,18 @@ import {
 function item(id: string, rank: Rank): NegItem {
   return { id, label: id, rank };
 }
+
+test("practice gates apply to Rig, refused ties and instructor-only knots", () => {
+  const tie = getAcademyTie("single-column")!;
+  for (const rank of ["no", "maybe"] as const) {
+    assert.equal(practiceLessonBlocked({ tie, stepIndex: 0, items: [item("cuffs", rank)] }), true);
+  }
+  assert.equal(practiceLessonBlocked({ tie, stepIndex: 0, items: [item("cuffs", "yes")] }), false);
+  assert.equal(practiceLessonBlocked({ tie, stepIndex: 999, items: [item("cuffs", "yes")] }), true);
+  assert.equal(practiceLessonBlocked({ stepIndex: 0, items: [] }), true);
+  assert.equal(practiceLessonBlocked({ knot: getAcademyKnot("munter"), stepIndex: 0, items: [] }), true);
+  assert.equal(practiceLessonBlocked({ knot: getAcademyKnot("somerville-bowline"), stepIndex: 0, items: [] }), false);
+});
 
 test("photo and Studio voice require affirmative yes", () => {
   for (const rank of ["no", "maybe"] as const) {

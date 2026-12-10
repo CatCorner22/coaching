@@ -10,7 +10,7 @@ import { useLearnProgress } from "@/lib/stores/learn-progress";
 import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSession } from "@/lib/stores/session";
 import { useSettings } from "@/lib/stores/settings";
-import { missingStepLimits, missingTieLimits } from "@/lib/studio/negotiation";
+import { practiceLessonBlocked } from "@/lib/studio/practice";
 import { formatDuration } from "@/lib/utils";
 import { listenForWords } from "@/lib/voice/listen";
 import { playCoachVoice, stopCoachVoice } from "@/lib/voice/play";
@@ -54,20 +54,16 @@ function StudioPage() {
   const lesson = tie ?? knot;
   const stepIndex = Math.min(chosenStep, Math.max(0, (lesson?.steps.length ?? 1) - 1));
   const step = lesson?.steps[stepIndex];
-  const blocked = Boolean(
-    tie &&
-    (tieShape(tie) === "instructor" ||
-      missingTieLimits(tie.slug, items).length ||
-      (step && "rigger" in step && missingStepLimits(step, items).length)),
-  );
+  const blocked = practiceLessonBlocked({ tie, knot, stepIndex, items });
   const photosApproved = items.some((i) => i.id === "photos" && i.rank === "yes");
   const voiceApproved = items.some((i) => i.id === "voice" && i.rank === "yes");
   const cameraAllowed = settings.consented && photosApproved && !session.stopped;
   const contextKey = `${selection}:${stepIndex}:${JSON.stringify(items.map((i) => [i.id, i.rank]))}:${reviewEpoch}`;
   useEffect(() => {
+    if (blocked) return;
     useSession.getState().setTie(kind === "tie" ? slug : undefined);
     useSession.getState().setStep(stepIndex);
-  }, [kind, slug, stepIndex]);
+  }, [kind, slug, stepIndex, blocked]);
   useEffect(() => {
     if (!session.startedAt || session.stopped) return;
     const id = window.setInterval(() => useSession.getState().tick(Date.now()), 1000);

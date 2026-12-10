@@ -6,7 +6,7 @@ import { getAcademyKnot } from "@/lib/kb/academy";
 import type { Tie } from "@/lib/kb/types";
 import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSession } from "@/lib/stores/session";
-import { missingStepLimits, missingTieLimits } from "@/lib/studio/negotiation";
+import { practiceLessonBlocked } from "@/lib/studio/practice";
 
 export function AcademyObservePanel({
   tie,
@@ -28,11 +28,7 @@ export function AcademyObservePanel({
   const lesson = tie ?? knot;
   const step = lesson?.steps[stepIndex];
   const allowed = items.some((i) => i.id === "photos" && i.rank === "yes");
-  const blocked = Boolean(
-    tie &&
-    (missingTieLimits(tie.slug, items).length ||
-      (step && "rigger" in step && missingStepLimits(step, items).length)),
-  );
+  const blocked = practiceLessonBlocked({ tie, knot, stepIndex, items });
   return (
     <section className={className}>
       <h3 className="font-display text-xl">Practice mirror &amp; self-review</h3>
