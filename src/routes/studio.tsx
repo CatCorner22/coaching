@@ -57,8 +57,11 @@ function StudioPage() {
   const cameraAllowed = settings.consented && photosApproved && !session.stopped;
   const contextKey = `${selection}:${stepIndex}:${JSON.stringify(items.map((i) => [i.id, i.rank]))}:${reviewEpoch}`;
   useEffect(() => {
-    if (blocked) return;
     const state = useSession.getState();
+    if (blocked) {
+      state.setTie(undefined);
+      return;
+    }
     if (kind === "tie" && state.tieSlug !== slug) state.setTie(slug);
     if (kind === "knot" && state.knotSlug !== slug) state.setKnot(slug);
     if (useSession.getState().stepIndex !== stepIndex) state.setStep(stepIndex);
