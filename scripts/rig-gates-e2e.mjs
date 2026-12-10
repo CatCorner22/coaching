@@ -71,6 +71,23 @@ try {
   assert.equal(await c.page.getByRole("combobox").nth(1).inputValue(), "5");
   console.log("PASS round 3: withheld optional step retains allowed tie and selected step through Rig and back to Studio");
   await c.context.close();
+
+  const d = await context();
+  await d.page.goto(`${origin}/negotiate`, { waitUntil: "networkidle" });
+  await d.page.locator('[aria-labelledby="neg-label-torso"]').getByRole("button", { name: "yes", exact: true }).click();
+  await d.page.goto(`${origin}/studio?tie=karada&step=5`, { waitUntil: "networkidle" });
+  await d.page.getByRole("button", { name: /^Stop ·/ }).first().click();
+  await d.page.getByRole("button", { name: "Reset only after release and renewed agreement", exact: true }).click();
+  assert.equal(await d.page.getByRole("combobox").nth(1).inputValue(), "0");
+  const reset = await d.page.evaluate(() => JSON.parse(localStorage.getItem("knotty-session")).state);
+  assert.equal(reset.tieSlug, "karada");
+  assert.equal(reset.stepIndex, 0);
+  await d.page.getByRole("link", { name: "Rig mode", exact: true }).first().click();
+  await d.page.getByText("Rigger", { exact: true }).waitFor();
+  await d.page.getByRole("link", { name: "Exit rig mode", exact: true }).click();
+  assert.equal(await d.page.getByRole("combobox").nth(1).inputValue(), "0");
+  console.log("PASS round 4: reset returns both Studio and Rig to the first step of the active tie");
+  await d.context.close();
 } finally {
   await browser.close();
 }

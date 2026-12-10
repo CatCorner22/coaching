@@ -499,6 +499,7 @@ test("Studio disarms browser recognition on stop and before reset", () => {
   const studio = read("src/routes/studio.tsx");
   assert.match(studio, /if \(session\.stopped\) setMicArmed\(false\);\s*\}, \[session\.stopped\]\)/);
   assert.match(studio, /setMicArmed\(false\);\s*session\.reset\(\)/);
+  assert.match(studio, /session\.reset\(\);\s*setChosenStep\(0\)/);
 });
 
 test("review round: narration keys on lesson identity, shared voice loads survive, imports outstamp", () => {

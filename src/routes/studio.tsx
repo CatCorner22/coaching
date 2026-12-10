@@ -185,6 +185,7 @@ function StudioPage() {
             onClick={() => {
               setMicArmed(false);
               session.reset();
+              setChosenStep(0);
               setReviewEpoch((n) => n + 1);
             }}
           >
