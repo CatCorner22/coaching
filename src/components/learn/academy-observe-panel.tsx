@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { CameraCapture, type CaptureResult } from "@/components/camera-capture";
 import { GuidedStepReview } from "@/components/guided-step-review";
+import { CapturedReferences } from "@/components/captured-references";
 import { getAcademyKnot } from "@/lib/kb/academy";
 import type { Tie } from "@/lib/kb/types";
 import { useNegotiate } from "@/lib/stores/negotiate";
@@ -50,13 +51,7 @@ export function AcademyObservePanel({
         onCapture={setCapture}
         onDiscard={() => setCapture(null)}
       />
-      {capture && !stopped && allowed && (
-        <img
-          src={capture.preview}
-          alt="Your practice reference, not validated"
-          className="mt-3 w-full object-contain"
-        />
-      )}
+      {capture && !stopped && allowed && <CapturedReferences capture={capture} />}
       {lesson && step && (
         <GuidedStepReview
           key={`${lesson.slug}:${stepIndex}:${JSON.stringify(items)}`}

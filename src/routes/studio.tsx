@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CameraCapture, type CaptureResult } from "@/components/camera-capture";
 import { GuidedStepReview } from "@/components/guided-step-review";
+import { CapturedReferences } from "@/components/captured-references";
 import { LearnMediaPanel } from "@/components/learn/learn-media";
 import { Button } from "@/components/ui/button";
 import { getAcademyKnot, getAcademyTie, KNOTS, TIES } from "@/lib/kb";
@@ -308,13 +309,7 @@ function StudioPage() {
                 onCapture={setCapture}
                 onDiscard={() => setCapture(null)}
               />
-              {capture && cameraAllowed && (
-                <img
-                  src={capture.preview}
-                  alt="Your captured reference still; not assessed for correctness"
-                  className="mt-4 max-h-80 w-full object-contain"
-                />
-              )}
+              {capture && cameraAllowed && <CapturedReferences capture={capture} />}
               <p className="mt-3 text-sm text-muted">
                 Image clarity and best-frame selection only. Stills remain in this tab's memory, not
                 the Journal.

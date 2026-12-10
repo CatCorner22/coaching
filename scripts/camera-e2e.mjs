@@ -339,7 +339,8 @@ try {
   await practice().locator('[aria-label="Recording in progress"]').waitFor();
   await practice().getByText("Best three stills pre-selected for image clarity.", { exact: false }).waitFor({ timeout: 25000 });
   await practice().getByRole("button", { name: "Use selected stills", exact: true }).click();
-  await practice().getByRole("img", { name: "Your practice reference, not validated", exact: true }).waitFor();
+  await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").first().waitFor();
+  assert.equal(await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").count(), 3);
   log("Academy clip recorded and selected as a local reference");
   const questions = await review().locator("fieldset").all();
   for (let i = 0; i < questions.length; i++) {
@@ -376,7 +377,7 @@ try {
   assert.equal(await review().locator('button[aria-pressed="true"]').count(), 0);
   await practice().getByRole("button", { name: "Open live camera", exact: true }).click();
   await practice().getByRole("button", { name: "Burst stills", exact: true }).click();
-  await practice().getByRole("img", { name: "Your practice reference, not validated", exact: true }).waitFor();
+  await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").first().waitFor();
   log("Academy still capture works independently after reload");
   await review().locator("fieldset").first().getByRole("button", { name: "Yes", exact: true }).click();
   await review().getByRole("heading", { name: "Stop & release", exact: true }).waitFor();
