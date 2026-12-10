@@ -76,6 +76,20 @@ test("tonight follows all five stages, retains its tie, completes only its curre
   for (const invalid of [null, {}, { ...saved, stage: "unsafe" }, { ...saved, updatedAt: Infinity }]) assert.equal(normalizeTonight(invalid), null);
 });
 
+test("a new tonight session clears the old practice clock but cannot clear a stop", async () => {
+  const { useTonight } = await import("./tonight.ts");
+  const { useSession } = await import("./session.ts");
+  useSession.setState({ stopped: false, startedAt: 100, lastCheckAt: 200, elapsed: 300 });
+  useTonight.getState().begin();
+  assert.equal(useSession.getState().startedAt, null);
+  assert.equal(useSession.getState().lastCheckAt, null);
+  assert.equal(useSession.getState().elapsed, 0);
+  useSession.getState().stop("safeword");
+  useTonight.getState().begin();
+  assert.equal(useSession.getState().stopped, true);
+  useSession.setState({ stopped: false });
+});
+
 test("learn progress survives a persisted map of the wrong shape", () => {
   assert.deepEqual(normalizeCompleted({ "tie:karada": 3 }), {});
   assert.deepEqual(normalizeCompleted({ "tie:karada": [2, 0, 0, "1", null] }), {

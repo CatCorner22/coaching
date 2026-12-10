@@ -192,6 +192,7 @@ type SessionState = {
   flagYellow: () => void;
   clearYellow: () => void;
   reset: () => void;
+  clearClock: () => void;
   setListening: (v: boolean) => void;
 };
 
@@ -251,6 +252,10 @@ export const useSession = create<SessionState>()(
         set({ yellowAt: Date.now() });
       },
       clearYellow: () => set({ yellowAt: null }),
+      clearClock: () => {
+        if (get().stopped) return;
+        set({ startedAt: null, lastCheckAt: null, elapsed: 0 });
+      },
       reset: () => {
         const now = Date.now();
         set({

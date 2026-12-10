@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { randomId } from "@/lib/random-id";
+import { useSession } from "./session";
 import { safeJsonStorage, syncPersistedAcrossTabs } from "./persist";
 
 export const TONIGHT_STAGES = ["Plan", "Negotiate", "Practice", "Aftercare", "Reflect"] as const;
@@ -28,6 +29,8 @@ type TonightState = {
 export const useTonight = create<TonightState>()(persist((set, get) => ({
   tonight: null,
   begin: () => {
+    void useSession.persist.rehydrate();
+    useSession.getState().clearClock();
     const now = Date.now();
     set({ tonight: { id: randomId(), stage: "Plan", startedAt: now, updatedAt: now } });
   },
