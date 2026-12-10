@@ -1,11 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  getAuthCapabilitiesBounded,
-  type AuthCapabilities,
-} from "@/lib/auth/capabilities";
-import { authEnabled } from "@/lib/auth/client";
+import type { AuthCapabilities } from "@/lib/auth/capabilities";
+import { authEnabled } from "@/lib/auth/enabled";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useSettings } from "@/lib/stores/settings";
 
@@ -28,7 +25,8 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authEnabled) return;
     let current = true;
-    void getAuthCapabilitiesBounded()
+    void import("@/lib/auth/capabilities")
+      .then(({ getAuthCapabilitiesBounded }) => getAuthCapabilitiesBounded())
       .then((next) => {
         if (current) setCapabilities(next);
       })
@@ -66,7 +64,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
           <h1 className="mt-3 font-display text-4xl leading-none text-fg">Sign in together</h1>
           <p className="mt-4 text-sm leading-relaxed text-muted">
             This is your private studio. Sign in once, then one simple yes on the home screen —
-            camera, Studio Analyze, and your saved words stay between you two.
+            camera mirror and guided self-review are optional; notes stay in this browser.
           </p>
           <Button asChild className="mt-7 w-full" size="lg">
             <Link to="/login">Sign in</Link>
@@ -86,8 +84,8 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
         <h1 className="mt-3 font-display text-4xl leading-none text-fg">Tonight is ours</h1>
         <EmergencyLink />
         <p className="mt-4 text-sm leading-relaxed text-muted">
-          A playful rope studio for the two of you — learning, planning, camera preview, and optional
-          cloud analysis when you choose it. Shears within reach, safewords honored, aftercare
+          A playful rope studio for the two of you — learning, planning, camera preview, and
+          guided self-review when you choose it. Shears within reach, safewords honored, aftercare
           included.
         </p>
         <label className="mt-6 flex cursor-pointer items-start gap-3 text-sm text-fg">
@@ -99,7 +97,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
           />
           <span>
             We're both adults, we chose this together for tonight, and we're happy to use the camera
-            and Studio Analyze when we want. Nobody is recorded in secret or under pressure, and
+            when we want. Nobody is recorded in secret or under pressure, and
             everyone in frame has agreed.
           </span>
         </label>
@@ -114,7 +112,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
           Step inside
         </Button>
         <p className="mt-4 text-xs leading-relaxed text-subtle">
-          Reset consent anytime in Settings. Analyze sends your selected stills to xAI only when you tap it — never in the background.
+          Reset consent anytime in Settings. Camera use is optional; images stay in this tab and are never sent for model analysis.
         </p>
       </div>
     </div>

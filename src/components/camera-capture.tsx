@@ -36,7 +36,6 @@ import {
   validateMediaSignature,
   type ProcessedMediaFrame,
 } from "@/lib/media";
-import { mediaUploadScope, uploadScopeCapturePreference } from "@/lib/media-scope";
 import { randomId } from "@/lib/random-id";
 import { observeFrame } from "@/lib/ml/detect";
 import type { FrameObservation } from "@/lib/ml/types";
@@ -56,30 +55,23 @@ export type CaptureResult = {
 
 export type MediaConsent = {
   adults: true;
-  withinUploadScope: true;
-  /** Which upload-scope attestation wording this batch confirmed. */
-  scope: "non_explicit" | "adult_nudity";
   nonSecret: true;
   nonCoerced: true;
   allPeopleConsented: true;
   activity: true;
   recording: true;
-  upload: true;
-  output: true;
   batchId: string;
   confirmedAt: number;
 };
 
 type PermissionKey =
   | "adults"
-  | "withinUploadScope"
   | "nonSecret"
   | "nonCoerced"
   | "allPeopleConsented"
   | "activity"
   | "recording"
-  | "upload"
-  | "output";
+;
 type PendingVideoFrame = {
   id: string;
   jpeg: string;
@@ -89,14 +81,11 @@ type PendingVideoFrame = {
 
 const EMPTY_PERMISSIONS: Record<PermissionKey, boolean> = {
   adults: false,
-  withinUploadScope: false,
   nonSecret: false,
   nonCoerced: false,
   allPeopleConsented: false,
   activity: false,
   recording: false,
-  upload: false,
-  output: false,
 };
 // The preview <video> below renders inside a fixed 3:4 box with
 // object-contain, so a stream that isn't 3:4 letterboxes: part of the sensor
@@ -106,11 +95,6 @@ const EMPTY_PERMISSIONS: Record<PermissionKey, boolean> = {
 // Tied to the aspect-[3/4] class on the <video> element.
 const CAPTURE_PREVIEW_ASPECT = 3 / 4;
 
-// Must stay shorter than the server's shared batch reservation (two hours in
-// src/lib/ai/media-replay-core.ts): the reservation exists to outlive every
-// permission this client still treats as fresh. A revision widened this to
-// four hours for convenience, which inverted that relationship — a three-hour
-// batch read as confirmed here after its replay protection had lapsed.
 const BATCH_PERMISSION_MAX_AGE_MS = 60 * 60 * 1000;
 
 type Guide = "equipment" | "context" | "detail" | "label";
@@ -119,13 +103,11 @@ export const CameraCapture = memo(function CameraCapture({
   onCapture,
   onDiscard,
   onOpen,
-  cloudConfigured = true,
   disabled = false,
 }: {
   onCapture: (c: CaptureResult) => void;
   onDiscard: () => void;
   onOpen?: () => void;
-  cloudConfigured?: boolean;
   disabled?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -167,7 +149,6 @@ export const CameraCapture = memo(function CameraCapture({
   const [permissions, setPermissions] = useState(EMPTY_PERMISSIONS);
   // What this deployment is configured to transmit. An operator setting, so it
   // is read once rather than being something anyone can flip mid-scene.
-  const scope = mediaUploadScope();
   const [capabilityReport, setCapabilityReport] = useState<CameraCapabilityReport | null>(null);
   const [checkingCapabilities, setCheckingCapabilities] = useState(false);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
@@ -619,17 +600,11 @@ export const CameraCapture = memo(function CameraCapture({
       quality,
       consent: {
         adults: true,
-        withinUploadScope: true,
-        // The scope this build's attestation checkbox actually described; the
-        // server rejects a batch whose scope does not match the deployment's.
-        scope,
         nonSecret: true,
         nonCoerced: true,
         allPeopleConsented: true,
         activity: true,
         recording: true,
-        upload: true,
-        output: true,
         batchId: randomId(),
         confirmedAt,
       },
@@ -822,7 +797,7 @@ export const CameraCapture = memo(function CameraCapture({
     setVideoFrames(pending);
     setSelectedFrames(bestFrameIndices(pending.map((frame) => frame.quality), 3));
     setHint(
-      "Best three stills pre-selected from the clip. Tap to change — Analyze still waits for your confirm.",
+      "Best three stills pre-selected for image clarity. Tap to change your reference.",
     );
   }
 
@@ -1166,8 +1141,7 @@ export const CameraCapture = memo(function CameraCapture({
       {batchCommitted && (
         <div className="rounded-md border border-accent/30 bg-accent/10 p-3 text-xs text-muted">
           <p>
-            This batch is ready for Analyze once from this view — tap it when you want cloud
-            categories. Capture again anytime; nothing uploads until you tap Analyze.
+            Your local reference is ready. Compare it with the lesson; no image is assessed for correctness or uploaded.
           </p>
           <Button className="mt-2" variant="outline" size="sm" onClick={startNewBatch}>
             Start a new capture
@@ -1186,7 +1160,7 @@ export const CameraCapture = memo(function CameraCapture({
               .filter(Boolean)
               .join(" ") || undefined,
           }}
-          aria-label="Live camera preview; no media is sent until capture and confirmation"
+          aria-label="Live camera preview; media stays in this tab"
           playsInline
           muted
         />
@@ -1206,7 +1180,7 @@ export const CameraCapture = memo(function CameraCapture({
             <Camera className="relative size-8 text-muted" />
             <p className="relative px-6 text-center text-sm text-muted">
               Open the camera and capture when you are ready — prefer a non-identifying view of
-              equipment or rope. A five-shot burst keeps the sharpest stills, and clips become
+              equipment or rope. This camera is a mirror only. A five-shot burst keeps the sharpest stills, and clips become
               labeled stills you confirm.
             </p>
           </div>
@@ -1304,13 +1278,9 @@ export const CameraCapture = memo(function CameraCapture({
           <span className="w-10 tabular-nums text-fg">{zoom.toFixed(1)}×</span>
         </label>
       )}
-      {/* The one-hour batch window was invisible until it expired and silently
-          discarded the batch. Show when it runs out. README: "The capture
-          panel states the setting in force" — the scope line must appear on
-          every batch, not only on /settings and /login. */}
       {permissionsReady && permissionExpiresAt !== null && (
         <p className="text-xs text-muted">
-          {uploadScopeCapturePreference(scope)} This capture window closes at{" "}
+          Stills stay in this tab. This capture window closes at{" "}
           {new Date(permissionExpiresAt).toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -1321,11 +1291,6 @@ export const CameraCapture = memo(function CameraCapture({
       {hint && (
         <p className="text-xs text-muted" aria-live="polite">
           {hint}
-        </p>
-      )}
-      {!cloudConfigured && (
-        <p className="text-xs text-muted">
-          Local read is ready below; cloud categories are off for this app
         </p>
       )}
       {error && (

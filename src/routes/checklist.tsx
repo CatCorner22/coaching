@@ -14,7 +14,7 @@ const ITEMS = [
   { id: "water", label: "Water and something cozy are within reach." },
   { id: "furniture", label: "The bed or frame is stable — nothing load-bearing we didn't mean to use." },
   { id: "machine", label: "Any toy or machine is off until we want it, with an easy stop." },
-  { id: "camera", label: "We're happy to use the camera and Studio Analyze if we feel like it." },
+  { id: "camera", label: "We're happy to use the optional camera mirror and guided self-review if we feel like it." },
   { id: "clock", label: "Reminders are just nudges to check in — not a timer that overrides us." },
   { id: "exit", label: "We know how to untie fast if either of us needs out." },
 ] as const;

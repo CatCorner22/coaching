@@ -7,6 +7,7 @@ import {
   verifyPreviewSession,
 } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
+export { authEnabled } from "./enabled";
 
 /**
  * Better Auth client for this React SPA (browser-side).
@@ -22,8 +23,8 @@ import { GROK_PROVIDERS } from "./providers";
  * leaves the bearer token in place, and `onRequest` keeps re-attaching it, so
  * the visitor stays signed in.
  */
-export const authClient = createAuthClient({
-  plugins: [genericOAuthClient()],
+export const authClient = /* @__PURE__ */ createAuthClient({
+  plugins: [/* @__PURE__ */ genericOAuthClient()],
   fetchOptions: {
     onRequest(ctx) {
       const token = getBearerToken();
@@ -32,15 +33,6 @@ export const authClient = createAuthClient({
     },
   },
 });
-
-/**
- * True when sign-in UI should be shown — i.e. whenever `VITE_AUTH_ENABLED` is
- * not `"false"`. The shipped template sets it to `"false"`
- * (`.grok/app-env.json`), which selects the dev user (see `use-current-user`);
- * with the key removed, sign-in is real in preview (baked preview client) and
- * when deployed (injected per-app client).
- */
-export const authEnabled = import.meta.env.VITE_AUTH_ENABLED !== "false";
 
 /** The upstream providers to render sign-in buttons for. */
 export { GROK_PROVIDERS };

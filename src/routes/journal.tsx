@@ -82,7 +82,7 @@ function JournalPage() {
           {entries.map((e) => (
             <li key={e.id} className="rounded-lg border border-border bg-surface p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-display text-2xl">{getTie(e.tieSlug ?? "")?.name ?? "Freeform"}</p>
+                <p className="font-display text-2xl">{e.review?.lesson.name ?? getTie(e.tieSlug ?? "")?.name ?? "Freeform"}</p>
                 <DeleteButton
                   label={`Delete journal entry from ${new Date(e.at).toLocaleString()}`}
                   onConfirm={() => remove(e.id)}
@@ -105,6 +105,7 @@ function JournalPage() {
                 <p className="mt-1 text-xs text-subtle">{e.limitations[0]}</p>
               )}
               <div className="mt-2">
+                {e.review && <details className="my-3 rounded-md border border-border p-3"><summary className="cursor-pointer">Self-reported guided review — step {e.review.stepIndex + 1}</summary><p className="mt-2">{e.review.stepTitle}. Not camera validation or safety clearance.</p><ul className="mt-3 space-y-2">{e.review.questions.map((q) => <li key={q.id}>{q.text}: <strong>{e.review?.answers[q.id]?.replaceAll("_", " ")}</strong></li>)}</ul></details>}
                 <SourceEvidence sourceIds={e.sourceIds} />
               </div>
               {e.tieSlug && (

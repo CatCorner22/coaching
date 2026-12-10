@@ -5,7 +5,7 @@ import { ConsentGate } from "@/components/consent-gate";
 import { subscribeToLocalDataErase } from "@/lib/privacy/local-data";
 import { registerEmergencyWorker } from "@/lib/offline-emergency";
 import { getPersistFailure, onPersistStatus, type PersistFailure } from "@/lib/stores/persist";
-import { authEnabled } from "@/lib/auth/client";
+import { authEnabled } from "@/lib/auth/enabled";
 import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
 import { isActive, MORE, NAV, routeTitle } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="mb-4 border-t border-border px-3 pt-4">
               <SignedOut>
                 <Link to="/login" className="text-sm text-muted underline-offset-4 hover:underline">
-                  Sign in for cloud analysis
+                  Sign in
                 </Link>
               </SignedOut>
               <SignedIn>
@@ -162,7 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
           <p className="px-3 text-[11px] leading-relaxed text-subtle">
-            Local notes are unencrypted. Analyze uses cloud services. Shears before rope.
+            Local notes are unencrypted. You review; the app guides. Shears before rope.
           </p>
         </aside>
         <div className="md:pl-56">

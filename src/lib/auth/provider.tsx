@@ -8,7 +8,8 @@ import {
   readAccountMarker,
   writeAccountMarker,
 } from "@/lib/privacy/local-data";
-import { authClient, authEnabled } from "./client";
+import { authClient } from "./client";
+import { authEnabled } from "./enabled";
 
 let accountEraseInFlight: ReturnType<typeof eraseAllLocalData> | null = null;
 

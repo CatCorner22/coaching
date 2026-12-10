@@ -209,7 +209,7 @@ try {
     };
     const waitForLivePreview = async () => {
       const video = page.getByLabel(
-        "Live camera preview; no media is sent until capture and confirmation",
+        "Live camera preview; media stays in this tab",
         { exact: true },
       );
       await page.waitForFunction(
@@ -222,7 +222,7 @@ try {
         { timeout: 10_000 },
       );
     };
-    const committed = page.getByText("This batch is ready for Analyze once from this view", {
+    const committed = page.getByText("Your local reference is ready.", {
       exact: false,
     });
     const waitForCommittedBatch = async (stage) => {
@@ -277,16 +277,9 @@ try {
         );
       }
     };
-    const waitForNeutralLocalReport = async (stage) => {
-      const stopAlert = page.getByRole("alert").filter({ hasText: "Stop the activity" });
-      const localReport = page.getByText("local report · model not requested", { exact: true });
-      await Promise.race([
-        localReport.waitFor({ state: "visible", timeout: 10_000 }),
-        stopAlert.first().waitFor({ state: "visible", timeout: 10_000 }),
-      ]);
-      if ((await stopAlert.count()) > 0) {
-        throw new Error(`${viewport.name}: ${stage} incorrectly stopped the studio`);
-      }
+    const waitForNeutralLocalReport = async () => {
+      await page.getByRole("heading", { name: "Review this step", exact: true }).waitFor();
+      if (await page.getByRole("heading", { name: "Stop & release — session stopped", exact: true }).count()) throw new Error("Image clarity must not stop a session or assess correctness");
     };
 
     await confirmBatchPermissions();
@@ -294,70 +287,14 @@ try {
     await waitForLivePreview();
     await page.getByRole("button", { name: "Burst stills", exact: true }).click();
     await waitForCommittedBatch("photo");
-    await waitForNeutralLocalReport("neutral synthetic still");
-
-    const analyzeButton = page.getByRole("button", {
-      name: "Analyze selected stills once",
-      exact: true,
-    });
-    let analysisSkipped = false;
-    if (!(await analyzeButton.isEnabled())) {
-      analysisSkipped = true;
-      await page
-        .getByText("Local read is ready below; cloud categories are off for this app", {
-          exact: true,
-        })
-        .waitFor({ state: "visible", timeout: 5_000 });
-    } else {
-      const [analysisResponse] = await Promise.all([
-        page.waitForResponse(
-          (response) =>
-            response.request().method() === "POST" && response.url().includes("/_serverFn/"),
-          { timeout: 15_000 },
-        ),
-        analyzeButton.click(),
-      ]);
-      const analysisBody = (await analysisResponse.text().catch(() => "<unreadable>")).slice(
-        0,
-        2_000,
-      );
-      try {
-        await page
-          .getByRole("alert")
-          .filter({ hasText: "No media was sent to xAI. The service is not available" })
-          .waitFor({ state: "visible", timeout: 5_000 });
-      } catch (cause) {
-        const providerFailurePng = checkedOutputPath(
-          `${stem}.${viewport.name}.provider-failure${extension}`,
-          ["/workspace"],
-        );
-        await page.screenshot({ path: providerFailurePng, type: "png", fullPage: true });
-        const diagnostic = await page.evaluate(() => ({
-          alerts: [...document.querySelectorAll("[role='alert']")]
-            .filter((element) => element.getClientRects().length > 0)
-            .map((element) => element.textContent?.replace(/\s+/g, " ").trim()),
-          statuses: [...document.querySelectorAll("[role='status']")]
-            .filter((element) => element.getClientRects().length > 0)
-            .map((element) => element.textContent?.replace(/\s+/g, " ").trim()),
-          analyzeButtons: [...document.querySelectorAll("button")]
-            .filter((element) => /analy/i.test(element.textContent ?? ""))
-            .map((element) => ({ text: element.textContent, disabled: element.disabled })),
-        }));
-        throw new Error(
-          `${viewport.name}: provider failure did not surface: ${JSON.stringify({ response: { status: analysisResponse.status(), url: analysisResponse.url(), body: analysisBody }, diagnostic, evidence: providerFailurePng })}; ${String(cause?.message ?? cause)}`,
-        );
-      }
-      if (!(await analyzeButton.isEnabled())) {
-        throw new Error(`${viewport.name}: verified pre-provider failure did not reopen the batch`);
-      }
-      if (!(await committed.isVisible())) {
-        throw new Error(
-          `${viewport.name}: verified pre-provider failure discarded the committed batch`,
-        );
-      }
-      await waitForNeutralLocalReport("verified pre-provider failure");
+    await waitForNeutralLocalReport();
+    const review = page.getByRole("region", { name: "Review this step", exact: true });
+    for (const field of await review.locator("fieldset").all()) {
+      const body = (await field.locator("legend").innerText()).startsWith("Is there") || (await field.locator("legend").innerText()).startsWith("Are hands") || (await field.locator("legend").innerText()).startsWith("Does anyone");
+      await field.getByRole("button", { name: body ? "No" : "Yes", exact: true }).click();
     }
-
+    await page.getByRole("button", { name: "Save review to Journal", exact: true }).click();
+    await page.getByText("Saved to Journal", { exact: true }).waitFor();
     await page
       .getByRole("button", { name: "Start a new capture", exact: true })
       .click();
@@ -433,7 +370,7 @@ try {
       status: response.status(),
       cameraCalls: calls,
       syntheticCapture,
-      analysisSkipped,
+      guidedReviewSaved: true,
       focusStayed,
       horizontalOverflow,
       screenshot: viewport.screenshot,

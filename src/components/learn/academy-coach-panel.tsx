@@ -83,6 +83,7 @@ export function AcademyCoachPanel({
       {showCamera && (
         <AcademyObservePanel
           tie={tie}
+          knotSlug={knotSlug}
           stepIndex={stepIndex}
           expectedBands={expectedBands}
           cloudVoice={cloudVoice}

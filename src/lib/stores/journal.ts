@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { randomId } from "@/lib/random-id";
+import { parseReviewRecord, type GuidedReviewRecord } from "@/lib/guided-review";
 import { persist } from "zustand/middleware";
 import type { Disposition, SourceId } from "@/lib/observation/report";
 import { SAFETY_SOURCE_IDS } from "@/lib/kb/sources";
@@ -12,6 +13,7 @@ import {
 } from "./persist";
 
 export type JournalEntry = {
+  review?: GuidedReviewRecord;
   id: string;
   at: number;
   tieSlug?: string;
@@ -87,6 +89,7 @@ function normalizeJournalEntry(value: unknown): JournalEntry | null {
       ? row.flags.filter((flag): flag is string => typeof flag === "string").slice(0, 20).map((flag) => flag.slice(0, 80))
       : [],
     disposition,
+    review: parseReviewRecord(row.review),
     limitations: Array.isArray(row.limitations)
       ? row.limitations.filter((item): item is string => typeof item === "string").slice(0, 6).map((item) => item.slice(0, 240))
       : ["Legacy entry: no structured limitation record was stored."],

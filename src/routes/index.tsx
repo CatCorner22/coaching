@@ -37,7 +37,7 @@ function Home() {
           </h1>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-muted">
             A rope playground built for two — learn together, plan a scene, open the camera, and run
-            Studio Analyze when you feel like it. Shears close, safewords sacred, aftercare always.
+            guided self-review when you feel like it. Shears close, safewords sacred, aftercare always.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg">
@@ -110,8 +110,8 @@ function Home() {
       <section className="mx-auto grid max-w-5xl gap-3 px-5 pb-10 md:grid-cols-3">
         <Card
           icon={<Camera className="size-4" />}
-          title="Studio Analyze"
-          body="Capture a moment together. Selected stills go to xAI once, on your tap — with honest limits and no hidden uploads."
+          title="Guided practice review"
+          body="Compare with the lesson, ask directly, and save your self-reported checks. The optional camera stays a mirror."
         />
         <Card
           icon={<Heart className="size-4" />}
