@@ -290,8 +290,9 @@ export const useSession = create<SessionState>()(
         yellowAt: state.yellowAt,
       }),
       merge: (persisted, current) => {
-        const snapshot = (persisted ?? {}) as Partial<PersistedSession>;
-        if (!withinSessionWindow(snapshot)) return current;
+        const stored = (persisted ?? {}) as Partial<PersistedSession>;
+        if (!withinSessionWindow(stored)) return current;
+        const snapshot = mergeSessionSafety(stored, current);
         const startedAt =
           typeof snapshot.startedAt === "number" && Number.isFinite(snapshot.startedAt)
             ? snapshot.startedAt

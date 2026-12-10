@@ -25,6 +25,41 @@ test("changing the tie does not clear a safeword stop", () => {
   assert.equal(useSession.getState().tieSlug, undefined);
 });
 
+test("begin preserves a live stop when storage refused its write", async () => {
+  const { useTonight } = await import("./tonight.ts");
+  const { resetPersistFailure, safeJsonStorage } = await import("./persist.ts");
+  const originalStorage = useSession.persist.getOptions().storage;
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  let raw: string | null = null;
+  let blocked = false;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => key === "knotty-session" ? raw : null,
+    setItem: (key: string, value: string) => {
+      if (key !== "knotty-session") return;
+      if (blocked) throw new DOMException("quota", "QuotaExceededError");
+      raw = value;
+    }, removeItem: () => {},
+  } });
+  try {
+    useSession.persist.setOptions({ storage: safeJsonStorage() });
+    fresh();
+    useSession.setState({ startedAt: Date.now() - 1000, lastCheckAt: Date.now() - 1000, stoppedAt: null });
+    blocked = true;
+    useSession.getState().stop("safeword");
+    assert.equal(useSession.getState().stopped, true);
+    assert.equal(JSON.parse(raw!).state.stopped, false);
+    useTonight.getState().begin();
+    assert.equal(useSession.getState().stopped, true);
+    assert.equal(useSession.getState().stopReason, "safeword");
+  } finally {
+    useSession.persist.setOptions({ storage: originalStorage });
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+    resetPersistFailure();
+    fresh();
+  }
+});
+
 test("setStep is a no-op after stop", () => {
   fresh();
   useSession.getState().setStep(2);
