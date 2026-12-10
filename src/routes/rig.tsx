@@ -317,12 +317,13 @@ function RigPage() {
         </div>
       )}
 
-      {tie && step ? (
+      {tie ? (
         <section className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs uppercase tracking-[0.22em] text-subtle">
             {tie.name}
             {tie.steps.length > 1 && ` · step ${stepIndex + 1} of ${tie.steps.length}`}
           </p>
+          {step ? <>
           <h2 className="mt-1 font-display text-3xl">{step.title}</h2>
           <dl className="mt-3 space-y-2 text-sm">
             <div>
@@ -338,9 +339,11 @@ function RigPage() {
               <dd className="text-muted">{step.check}</dd>
             </div>
           </dl>
-          {/* Every tie in the library is currently a single step, and two
-              permanently-disabled buttons are worse than none. This renders
-              the moment any tie gains a second step. */}
+          </> : <div role="status" className="mt-3 space-y-2">
+            <h2 className="font-display text-3xl">Step withheld</h2>
+            <p className="text-sm text-muted">This step does not have the agreement it needs. Go back or skip it; instructions stay hidden.</p>
+            <Link to="/negotiate" className="inline-flex min-h-11 items-center underline">Review negotiated limits</Link>
+          </div>}
           {tie.steps.length > 1 && (
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Button
@@ -359,7 +362,7 @@ function RigPage() {
                 disabled={stepIndex >= tie.steps.length - 1}
                 onClick={() => setStep(stepIndex + 1)}
               >
-                Next
+                {step ? "Next" : "Skip step"}
               </Button>
             </div>
           )}

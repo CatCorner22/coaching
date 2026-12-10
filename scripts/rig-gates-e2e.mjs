@@ -35,6 +35,24 @@ try {
   assert.equal(await a.page.getByText("Rigger", { exact: true }).count(), 0);
   console.log("PASS A: blocked Studio selection clears the previous Rig instructions");
   await a.context.close();
+
+  const b = await context();
+  await b.page.goto(`${origin}/negotiate`, { waitUntil: "networkidle" });
+  await b.page.locator('[aria-labelledby="neg-label-torso"]').getByRole("button", { name: "yes", exact: true }).click();
+  await b.page.goto(`${origin}/studio?tie=karada&step=4`, { waitUntil: "networkidle" });
+  await b.page.getByRole("link", { name: "Rig mode", exact: true }).first().click();
+  await b.page.getByRole("button", { name: "Next", exact: true }).click();
+  await b.page.getByRole("heading", { name: "Step withheld", exact: true }).waitFor();
+  assert.equal(await b.page.getByText("Rigger", { exact: true }).count(), 0);
+  await b.page.getByRole("button", { name: "Previous", exact: true }).click();
+  await b.page.getByText("Rigger", { exact: true }).waitFor();
+  await b.page.getByRole("button", { name: "Next", exact: true }).click();
+  await b.page.getByRole("heading", { name: "Step withheld", exact: true }).waitFor();
+  if (process.env.S) await b.page.screenshot({ path: `${process.env.S}/pr42-round2-rig-withheld.png` });
+  await b.page.getByRole("button", { name: "Skip step", exact: true }).click();
+  await b.page.getByText("Rigger", { exact: true }).waitFor();
+  console.log("PASS B: withheld optional Rig step hides instructions while Previous and Skip step remain usable");
+  await b.context.close();
 } finally {
   await browser.close();
 }
