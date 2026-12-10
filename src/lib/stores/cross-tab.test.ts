@@ -90,6 +90,20 @@ test("a new tonight session clears the old practice clock but cannot clear a sto
   useSession.setState({ stopped: false });
 });
 
+test("creating a missing tonight bookmark while resuming preserves the running clock", async () => {
+  const { useTonight } = await import("./tonight.ts");
+  const { useSession } = await import("./session.ts");
+  useTonight.setState({ tonight: null });
+  const startedAt = Date.now() - 5000;
+  const lastCheckAt = startedAt + 1000;
+  useSession.setState({ stopped: false, startedAt, lastCheckAt, elapsed: 5 });
+  useTonight.getState().advance("Practice");
+  assert.equal(useSession.getState().startedAt, startedAt);
+  assert.equal(useSession.getState().lastCheckAt, lastCheckAt);
+  assert.equal(useSession.getState().elapsed, 5);
+  assert.equal(useTonight.getState().tonight?.stage, "Practice");
+});
+
 test("reflection completion follows existing session links after unlink and delete", async () => {
   const { useJournal, hasLinkedReflection } = await import("./journal.ts");
   useJournal.setState({ entries: [], removedIds: [] });

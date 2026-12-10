@@ -26,18 +26,21 @@ type TonightState = {
   finish: (id: string) => void;
 };
 
+function freshTonight(): Tonight {
+  const now = Date.now();
+  return { id: randomId(), stage: "Plan", startedAt: now, updatedAt: now };
+}
+
 export const useTonight = create<TonightState>()(persist((set, get) => ({
   tonight: null,
   begin: () => {
     void useSession.persist.rehydrate();
     useSession.getState().clearClock();
-    const now = Date.now();
-    set({ tonight: { id: randomId(), stage: "Plan", startedAt: now, updatedAt: now } });
+    set({ tonight: freshTonight() });
   },
   advance: (stage, tieSlug) => {
     void useTonight.persist.rehydrate();
-    if (!get().tonight) get().begin();
-    const current = get().tonight!;
+    const current = get().tonight ?? freshTonight();
     set({ tonight: { ...current, stage,
       completedAt: stage === "Reflect" ? current.completedAt : undefined,
       tieSlug: tieSlug === undefined ? current.tieSlug : tieSlug?.slice(0, 100) || undefined,
