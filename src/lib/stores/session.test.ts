@@ -43,15 +43,18 @@ test("begin preserves a live stop when storage refused its write", async () => {
   } });
   try {
     useSession.persist.setOptions({ storage: safeJsonStorage() });
-    fresh();
-    useSession.setState({ startedAt: Date.now() - 1000, lastCheckAt: Date.now() - 1000, stoppedAt: null });
-    blocked = true;
-    useSession.getState().stop("safeword");
-    assert.equal(useSession.getState().stopped, true);
-    assert.equal(JSON.parse(raw!).state.stopped, false);
-    useTonight.getState().begin();
-    assert.equal(useSession.getState().stopped, true);
-    assert.equal(useSession.getState().stopReason, "safeword");
+    for (const offset of [-1000, 1000]) {
+      blocked = false;
+      fresh();
+      useSession.setState({ startedAt: Date.now() + offset, lastCheckAt: Date.now() + offset, stoppedAt: null });
+      blocked = true;
+      useSession.getState().stop("safeword");
+      assert.equal(useSession.getState().stopped, true);
+      assert.equal(JSON.parse(raw!).state.stopped, false);
+      useTonight.getState().begin();
+      assert.equal(useSession.getState().stopped, true);
+      assert.equal(useSession.getState().stopReason, "safeword");
+    }
   } finally {
     useSession.persist.setOptions({ storage: originalStorage });
     if (original) Object.defineProperty(globalThis, "localStorage", original);

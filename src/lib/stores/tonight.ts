@@ -34,7 +34,7 @@ function freshTonight(): Tonight {
 export const useTonight = create<TonightState>()(persist((set, get) => ({
   tonight: null,
   begin: () => {
-    void useSession.persist.rehydrate();
+    if (!useSession.getState().stopped) void useSession.persist.rehydrate();
     useSession.getState().clearClock();
     set({ tonight: freshTonight() });
   },
