@@ -36,6 +36,7 @@ type PersistedSession = Pick<
   | "stepIndex"
   | "startedAt"
   | "lastCheckAt"
+  | "clockClearedAt"
   | "stopped"
   | "stopReason"
   | "stoppedAt"
@@ -76,6 +77,17 @@ export function unchangedWriteSkippingStorage<State>(): PersistStorage<State> {
 
 const numberOr = (value: unknown, fallback: number | null): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
+
+export function mergeSessionClock(incoming: Partial<PersistedSession>, existing: Partial<PersistedSession> | null): Partial<PersistedSession> {
+  const clockClearedAt = Math.max(numberOr(incoming.clockClearedAt, 0)!, numberOr(existing?.clockClearedAt, 0)!);
+  if (!clockClearedAt) return incoming;
+  const newestStart = Math.max(numberOr(incoming.startedAt, 0)!, numberOr(existing?.startedAt, 0)!);
+  const newestCheck = Math.max(numberOr(incoming.lastCheckAt, 0)!, numberOr(existing?.lastCheckAt, 0)!);
+  const startedAt = newestStart > clockClearedAt ? newestStart : null;
+  const lastCheckAt = newestCheck > clockClearedAt ? newestCheck : null;
+  if (incoming.clockClearedAt === clockClearedAt && incoming.startedAt === startedAt && incoming.lastCheckAt === lastCheckAt) return incoming;
+  return { ...incoming, clockClearedAt, startedAt, lastCheckAt };
+}
 
 /**
  * Keep the newest safety event across tabs.
@@ -127,7 +139,7 @@ function sessionStorage(onStoredStop: () => void): PersistStorage<PersistedSessi
         const raw = safeBrowserStorage().getItem(key);
         if (raw) {
           const existing = (JSON.parse(raw) as { state?: Partial<PersistedSession> })?.state ?? null;
-          const merged = mergeSessionSafety(value.state, existing);
+          const merged = mergeSessionSafety(mergeSessionClock(value.state, existing), existing);
           diverged = merged !== value.state;
           if (diverged) value.state = merged as PersistedSession;
         }
@@ -148,7 +160,7 @@ function sessionStorage(onStoredStop: () => void): PersistStorage<PersistedSessi
 }
 
 export function withinSessionWindow(snapshot: Partial<PersistedSession>): boolean {
-  const marks = [snapshot.startedAt, snapshot.lastCheckAt, snapshot.yellowAt, snapshot.stoppedAt];
+  const marks = [snapshot.startedAt, snapshot.lastCheckAt, snapshot.yellowAt, snapshot.stoppedAt, snapshot.clockClearedAt];
   const newest = marks.reduce<number>(
     (best, mark) => (typeof mark === "number" && Number.isFinite(mark) && mark > best ? mark : best),
     0,
@@ -167,6 +179,7 @@ type SessionState = {
   stepIndex: number;
   startedAt: number | null;
   lastCheckAt: number | null;
+  clockClearedAt: number | null;
   elapsed: number;
   listening: boolean;
   stopped: boolean;
@@ -202,6 +215,7 @@ export const useSession = create<SessionState>()(
       stepIndex: 0,
       startedAt: null,
       lastCheckAt: null,
+      clockClearedAt: null,
       elapsed: 0,
       listening: false,
       stopped: false,
@@ -229,7 +243,7 @@ export const useSession = create<SessionState>()(
       },
       start: () => {
         if (get().stopped) return;
-        const now = Date.now();
+        const now = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1);
         set({ startedAt: now, lastCheckAt: now, elapsed: 0 });
       },
       tick: (now) => {
@@ -254,10 +268,11 @@ export const useSession = create<SessionState>()(
       clearYellow: () => set({ yellowAt: null }),
       clearClock: () => {
         if (get().stopped) return;
-        set({ startedAt: null, lastCheckAt: null, elapsed: 0 });
+        const clockClearedAt = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1, (get().startedAt ?? 0) + 1, (get().lastCheckAt ?? 0) + 1);
+        set({ startedAt: null, lastCheckAt: null, elapsed: 0, clockClearedAt });
       },
       reset: () => {
-        const now = Date.now();
+        const now = Math.max(Date.now(), (get().clockClearedAt ?? 0) + 1, (get().stoppedAt ?? 0) + 1);
         set({
           stepIndex: 0,
           startedAt: now,
@@ -284,6 +299,7 @@ export const useSession = create<SessionState>()(
         stepIndex: state.stepIndex,
         startedAt: state.startedAt,
         lastCheckAt: state.lastCheckAt,
+        clockClearedAt: state.clockClearedAt,
         stopped: state.stopped,
         stopReason: state.stopReason,
         stoppedAt: state.stoppedAt,
@@ -292,7 +308,7 @@ export const useSession = create<SessionState>()(
       merge: (persisted, current) => {
         const stored = (persisted ?? {}) as Partial<PersistedSession>;
         if (!withinSessionWindow(stored)) return current;
-        const snapshot = mergeSessionSafety(stored, current);
+        const snapshot = mergeSessionSafety(mergeSessionClock(stored, current), current);
         const startedAt =
           typeof snapshot.startedAt === "number" && Number.isFinite(snapshot.startedAt)
             ? snapshot.startedAt
@@ -308,6 +324,7 @@ export const useSession = create<SessionState>()(
               ? Math.max(0, Math.floor(snapshot.stepIndex))
               : 0,
           startedAt,
+          clockClearedAt: numberOr(snapshot.clockClearedAt, null),
           lastCheckAt:
             typeof snapshot.lastCheckAt === "number" && Number.isFinite(snapshot.lastCheckAt)
               ? snapshot.lastCheckAt

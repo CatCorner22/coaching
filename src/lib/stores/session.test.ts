@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { useSession } from "./session.ts";
+import { useSession, withinSessionWindow } from "./session.ts";
 
 function fresh() {
   useSession.setState({
@@ -9,6 +9,7 @@ function fresh() {
     stepIndex: 0,
     startedAt: null,
     lastCheckAt: null,
+    clockClearedAt: null,
     elapsed: 0,
     listening: false,
     stopped: false,
@@ -263,4 +264,22 @@ test("a stopped session outside the safety window is cleared", async () => {
   assert.equal(merged.stopped, false);
   assert.equal(merged.stoppedAt, null);
   assert.equal(merged.stopReason, undefined);
+});
+
+test("clock clears are current snapshots and defeat stale tab clock writes", () => {
+  fresh();
+  useSession.setState({ startedAt: Date.now() - 10000, lastCheckAt: Date.now() - 5000 });
+  const stale = { ...useSession.getState() };
+  useSession.getState().clearClock();
+  const cleared = { ...useSession.getState() };
+  const merge = useSession.persist.getOptions().merge!;
+  assert.equal(withinSessionWindow(cleared), true);
+  assert.equal(merge(cleared, stale).startedAt, null);
+  assert.equal(merge(stale, cleared).startedAt, null);
+  assert.equal(merge(stale, cleared).lastCheckAt, null);
+  useSession.getState().start();
+  const restarted = { ...useSession.getState() };
+  assert.ok(restarted.startedAt);
+  assert.equal(merge(cleared, restarted).startedAt, restarted.startedAt);
+  fresh();
 });
