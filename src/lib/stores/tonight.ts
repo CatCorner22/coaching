@@ -55,7 +55,12 @@ export const useTonight = create<TonightState>()(persist((set, get) => ({
   },
 }), {
   name: "knotty-tonight", storage: safeJsonStorage<TonightState>(),
-  merge: (persisted, current) => persisted == null ? current : ({ ...current, tonight: normalizeTonight((persisted as Partial<TonightState>).tonight) }),
+  merge: (persisted, current) => {
+    if (persisted == null) return current;
+    const saved = normalizeTonight((persisted as Partial<TonightState>).tonight);
+    const live = current.tonight;
+    return { ...current, tonight: saved && live && live.updatedAt > saved.updatedAt ? live : saved };
+  },
 }));
 
 syncPersistedAcrossTabs("knotty-tonight", () => { void useTonight.persist.rehydrate(); });

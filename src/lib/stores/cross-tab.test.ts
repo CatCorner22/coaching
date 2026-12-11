@@ -49,6 +49,48 @@ test("local reflections validate empty input, edit with revision checks, survive
   assert.equal(useJournal.getState().entries[0].reflection?.sessionId, "tonight-1");
 });
 
+test("tonight retains the live session bookmark when a write fails and navigation rehydrates older storage", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const backing = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => backing.get(key) ?? null,
+    setItem: (key: string, value: string) => { backing.set(key, value); },
+    removeItem: (key: string) => { backing.delete(key); },
+  } });
+  try {
+    const { useTonight } = await import("./tonight.ts");
+    const { safeJsonStorage } = await import("./persist.ts");
+    const originalStorage = useTonight.persist.getOptions().storage;
+    try {
+      useTonight.persist.setOptions({ storage: safeJsonStorage() });
+      useTonight.setState({ tonight: { id: "previous", stage: "Reflect", startedAt: 1, updatedAt: 1, tieSlug: "single-column" } });
+      const saved = backing.get("knotty-tonight")!;
+      const storage = globalThis.localStorage;
+      const write = storage.setItem.bind(storage);
+      storage.setItem = (key, value) => {
+        if (key === "knotty-tonight") throw new DOMException("quota", "QuotaExceededError");
+        write(key, value);
+      };
+      useTonight.getState().begin();
+      const id = useTonight.getState().tonight!.id;
+      useTonight.getState().advance("Practice", "karada");
+      useTonight.getState().advance("Aftercare");
+      assert.equal(useTonight.getState().tonight?.id, id);
+      assert.equal(useTonight.getState().tonight?.tieSlug, "karada");
+      assert.equal(useTonight.getState().tonight?.stage, "Aftercare");
+      assert.equal(backing.get("knotty-tonight"), saved);
+    } finally {
+      useTonight.persist.setOptions({ storage: originalStorage });
+      useTonight.setState({ tonight: null });
+    }
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+    const { resetPersistFailure } = await import("./persist.ts");
+    resetPersistFailure();
+  }
+});
+
 test("tonight follows all five stages, retains its tie, completes only its current reflection, and restarts with a new identity", async () => {
   const { useTonight, TONIGHT_STAGES, normalizeTonight } = await import("./tonight.ts");
   useTonight.setState({ tonight: null });
