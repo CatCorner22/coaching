@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CameraCapture, type CaptureResult } from "@/components/camera-capture";
 import { GuidedStepReview } from "@/components/guided-step-review";
 import { CapturedReferences } from "@/components/captured-references";
@@ -30,6 +30,9 @@ export function AcademyObservePanel({
   const step = lesson?.steps[stepIndex];
   const allowed = items.some((i) => i.id === "photos" && i.rank === "yes");
   const blocked = practiceLessonBlocked({ tie, knot, stepIndex, items });
+  useEffect(() => {
+    if (stopped || !allowed || blocked) setCapture(null);
+  }, [stopped, allowed, blocked]);
   return (
     <section className={className}>
       <h3 className="font-display text-xl">Practice mirror &amp; self-review</h3>
@@ -51,7 +54,7 @@ export function AcademyObservePanel({
         onCapture={setCapture}
         onDiscard={() => setCapture(null)}
       />
-      {capture && !stopped && allowed && <CapturedReferences capture={capture} />}
+      {capture && !stopped && allowed && !blocked && <CapturedReferences capture={capture} />}
       {lesson && step && (
         <GuidedStepReview
           key={`${lesson.slug}:${stepIndex}:${JSON.stringify(items)}`}
