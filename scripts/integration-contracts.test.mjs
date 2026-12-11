@@ -4,6 +4,29 @@ import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("mobile More reflects the current section independently of its open state", () => {
+  const source = read("src/components/app-shell.tsx");
+  assert.match(source, /const moreActive = MORE\.some\(\(item\) => isActive\(pathname, item\.to\)\)/);
+  assert.match(source, /aria-current=\{moreActive \? "page" : undefined\}/);
+  assert.match(source, /moreOpen \|\| moreActive \? "text-fg" : "text-muted"/);
+});
+
+test("Boundaries sheet selectors are ordinary toggle buttons, not incomplete ARIA tabs", () => {
+  const source = read("src/routes/boundaries.tsx");
+  assert.match(source, /role="group" aria-label="Whose answers"/);
+  assert.match(source, /aria-pressed=\{tab === t\}/);
+  assert.doesNotMatch(source, /role="tab(?:list)?"|aria-selected/);
+});
+
+test("unknown catalog slugs throw notFound before rendering and retain recovery", () => {
+  for (const [kind, destination] of [["tie", "/library"], ["knot", "/knots"], ["article", "/knowledge"]]) {
+    const source = read(`src/routes/${kind}.$slug.tsx`);
+    assert.match(source, /beforeLoad:[\s\S]*throw notFound\(\)/);
+    assert.match(source, /notFoundComponent:[\s\S]*<h1[^>]*>[^<]*not found<\/h1>/);
+    assert.ok(source.includes(`to="${destination}"`));
+  }
+});
+
 function between(source, start, end) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);

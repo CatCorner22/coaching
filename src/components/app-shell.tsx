@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const moreActive = MORE.some((item) => isActive(pathname, item.to));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(
     () => subscribeToLocalDataErase(() => window.location.reload()),
@@ -211,7 +212,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           id="more-sheet"
           ref={moreSheetRef}
           hidden={!moreOpen}
-          className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 max-h-[60vh] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden"
+          className={cn(
+            "fixed inset-x-0 bottom-[var(--more-bottom)] z-40 max-h-[min(60dvh,calc(100dvh_-_var(--more-bottom)_-_1rem))] overflow-y-auto border-t border-border bg-surface px-3 py-3 md:hidden",
+            pathname === "/studio"
+              ? "[--more-bottom:calc(8rem+env(safe-area-inset-bottom))]"
+              : "[--more-bottom:calc(3.5rem+env(safe-area-inset-bottom))]",
+          )}
         >
           <nav aria-label="More destinations" className="grid grid-cols-2 gap-1">
             {MORE.map((item) => {
@@ -258,10 +264,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ref={moreButtonRef}
             onClick={() => setMoreOpen((open) => !open)}
             aria-expanded={moreOpen}
+            aria-current={moreActive ? "page" : undefined}
             aria-controls="more-sheet"
             className={cn(
               "flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md text-[10px]",
-              moreOpen ? "text-fg" : "text-muted",
+              moreOpen || moreActive ? "text-fg" : "text-muted",
             )}
           >
             <Menu className="size-5" />
@@ -281,12 +288,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
  * discovered later.
  */
 function PersistFailureBanner() {
-  const [persistFailure, setPersistFailure] = useState<PersistFailure | null>(() =>
-    getPersistFailure(),
-  );
+  const [persistFailure, setPersistFailure] = useState<PersistFailure | null>(null);
   // Status, not just failures: the banner has to come down again once a write
   // lands, or a single transient error leaves it up for the rest of the scene.
-  useEffect(() => onPersistStatus(setPersistFailure), []);
+  useEffect(() => {
+    const unsubscribe = onPersistStatus(setPersistFailure);
+    setPersistFailure(getPersistFailure());
+    return unsubscribe;
+  }, []);
   if (!persistFailure) return null;
   return (
     <div

@@ -47,6 +47,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
           <p className="text-xs uppercase tracking-[0.22em] text-muted">Knotty</p>
           <h1 className="mt-3 font-display text-4xl leading-none text-fg">Our rope studio</h1>
           <p className="mt-4 text-sm text-muted">Loading your studio…</p>
+          <EmergencyLink />
         </div>
       </div>
     );
@@ -70,6 +71,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
           <Button asChild className="mt-7 w-full" size="lg">
             <Link to="/login">Sign in</Link>
           </Button>
+          <EmergencyLink />
         </div>
       </div>
     );
@@ -82,6 +84,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
       <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
         <p className="text-xs uppercase tracking-[0.22em] text-muted">Knotty · just us</p>
         <h1 className="mt-3 font-display text-4xl leading-none text-fg">Tonight is ours</h1>
+        <EmergencyLink />
         <p className="mt-4 text-sm leading-relaxed text-muted">
           A playful rope studio for the two of you — learning, planning, camera preview, and optional
           cloud analysis when you choose it. Shears within reach, safewords honored, aftercare
@@ -115,5 +118,13 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
         </p>
       </div>
     </div>
+  );
+}
+
+function EmergencyLink() {
+  return (
+    <Button asChild variant="danger" className="mt-4 w-full">
+      <a href="/emergency">Emergency</a>
+    </Button>
   );
 }

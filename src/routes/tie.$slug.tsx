@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,19 @@ import { useNegotiate } from "@/lib/stores/negotiate";
 import { useSettings } from "@/lib/stores/settings";
 import { playCoachVoice } from "@/lib/voice/play";
 
-export const Route = createFileRoute("/tie/$slug")({ component: TiePage });
+export const Route = createFileRoute("/tie/$slug")({
+  beforeLoad: async ({ params }) => {
+    const { getAcademyTie } = await import("@/lib/kb");
+    if (!getAcademyTie(params.slug)) throw notFound();
+  },
+  notFoundComponent: () => (
+    <section className="px-5 py-16 text-muted">
+      <h1 className="mb-3 font-display text-3xl text-fg">Tie not found</h1>
+      <Link to="/library" className="underline">Library</Link>
+    </section>
+  ),
+  component: TiePage,
+});
 
 function TiePage() {
   const { slug } = Route.useParams();
@@ -70,11 +82,7 @@ function TiePage() {
   }, [tie, slug, step, setLast]);
 
   if (!tie) {
-    return (
-      <div className="px-5 py-16 text-muted">
-        Unknown tie. <Link to="/library">Library</Link>
-      </div>
-    );
+    throw notFound();
   }
 
   const renderStep = Math.min(step, tie.steps.length - 1);
@@ -212,6 +220,14 @@ function TiePage() {
         )}
         {/* Says up front what the reader may actually do with this entry,
             rather than leaving it to be inferred from a duration badge. */}
+        {limitsAgreed && (
+          <a
+            href="#steps"
+            className="mb-4 flex min-h-12 items-center justify-center rounded-lg bg-accent px-4 text-base font-medium text-accent-fg lg:hidden"
+          >
+            Jump to step 1
+          </a>
+        )}
         <p className="text-base leading-relaxed text-fg">{tieShapeBlurb(shape)}</p>
         {/* The lesson subtitle displaced the summary on these pages; keep it. */}
         {dressFormPractice && <p className="mt-3 text-base leading-relaxed text-muted">{tie.summary}</p>}
@@ -256,6 +272,9 @@ function TiePage() {
             Open the negotiation page
             <span aria-hidden>→</span>
           </Link>
+          <Link to="/boundaries" className="mt-3 block text-sm text-accent underline">
+            Or fill in the boundaries checklist together
+          </Link>
           <p className="mt-3 text-sm leading-relaxed text-muted">
             The safety notes, stop conditions, and aftercare below stay readable either way.
           </p>
@@ -263,6 +282,7 @@ function TiePage() {
       )}
 
       {limitsAgreed && <>
+          <div id="steps" className="scroll-mt-20" aria-hidden />
           <StepProgress step={renderStep} total={tie.steps.length} />
 
           <StepFilmstrip

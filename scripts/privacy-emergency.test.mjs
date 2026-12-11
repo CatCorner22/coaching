@@ -7,6 +7,9 @@ const files = Object.fromEntries(
     [
       "src/lib/privacy/local-data.ts",
       "src/components/app-shell.tsx",
+      "src/lib/error-component.tsx",
+      "src/components/consent-gate.tsx",
+      "src/routes/studio.tsx",
       "src/routes/index.tsx",
       "src/routes/settings.tsx",
       "src/routes/emergency.tsx",
@@ -18,6 +21,43 @@ const files = Object.fromEntries(
     ].map(async (path) => [path, await readFile(path, "utf8")]),
   ),
 );
+
+test("error recovery does not depend on a working router", () => {
+  const source = files["src/lib/error-component.tsx"];
+  assert.match(source, /window\.location\.reload\(\)/);
+  assert.match(source, />Try again</);
+  assert.match(source, /<a href="\/">Home<\/a>/);
+  assert.match(source, /variant="danger"[\s\S]*<a href="\/emergency">Emergency<\/a>/);
+  assert.match(source, /error\.message/);
+  assert.doesNotMatch(source, /<Link\b|useRouter/);
+});
+
+test("persistence banner hydrates empty then reads failures after subscribing", () => {
+  const source = files["src/components/app-shell.tsx"].split("function PersistFailureBanner()")[1];
+  assert.match(source, /useState<PersistFailure \| null>\(null\)/);
+  assert.match(source, /useEffect\(\(\) => \{[\s\S]*onPersistStatus\(setPersistFailure\)[\s\S]*setPersistFailure\(getPersistFailure\(\)\)/);
+});
+
+test("every pre-consent gate state offers emergency access without consent", () => {
+  const source = files["src/components/consent-gate.tsx"];
+  assert.equal((source.match(/<EmergencyLink \/>/g) ?? []).length, 3);
+  assert.match(source, /<a href="\/emergency">Emergency<\/a>/);
+  assert.match(source, /Tonight is ours<\/h1>\s*<EmergencyLink \/>/);
+});
+
+test("Studio keeps mobile stop above navigation with room to scroll controls clear", () => {
+  const source = files["src/routes/studio.tsx"];
+  assert.match(source, /pb-36 md:pb-8/);
+  const bar = source.slice(source.indexOf('<div className="fixed inset-x-0'), source.indexOf('{!stopped && yellowAt'));
+  assert.match(bar, /bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(bar, /z-50[^"]*md:hidden/);
+  assert.match(files["src/components/app-shell.tsx"], /fixed inset-0 z-40 bg-black/);
+  assert.match(files["src/components/app-shell.tsx"], /pathname === "\/studio"\s*\? "\[--more-bottom:calc\(8rem\+env\(safe-area-inset-bottom\)\)\]"/);
+  assert.match(files["src/components/app-shell.tsx"], /max-h-\[min\(60dvh,calc\(100dvh_-_var\(--more-bottom\)_-_1rem\)\)\]/);
+  assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
+  assert.match(bar, /<Link to="\/emergency">Emergency · session stopped<\/Link>/);
+  assert.match(bar, /Stop · \{settings\.safeword\}/);
+});
 
 test("emergency call action never assumes a US emergency number", () => {
   // Checked on every surface the card reaches: the route, the module the copy
