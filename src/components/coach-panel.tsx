@@ -39,7 +39,7 @@ export const CoachPanel = memo(function CoachPanel({
   if (!report && !observationReport && pending) {
     return (
       <div className="rounded-lg border border-border bg-elevated p-4 text-sm text-muted">
-        xAI is preparing a limited report from the selected stills…
+        Preparing a local reference…
       </div>
     );
   }
@@ -82,17 +82,17 @@ export const CoachPanel = memo(function CoachPanel({
   };
   const urgent = observationReport?.urgent_stop || disposition === "stop_now" || disposition === "do_not_proceed";
   const statusLabel: Record<ModelStatus, string> = {
-    not_requested: "local report · model not requested",
-    completed: "xAI categories · closed schema",
-    refused: "xAI declined · local report",
-    unavailable: "xAI unavailable · local report",
-    failed: "xAI did not answer · local report",
+    not_requested: "Local reference · not clearance",
+    completed: "Legacy observation record",
+    refused: "Local reference",
+    unavailable: "Local reference",
+    failed: "Local reference",
   };
   return (
     <div className="space-y-3 rounded-lg border border-border bg-elevated p-4">
       {pending && (
         <p className="text-xs uppercase tracking-wide text-muted" role="status">
-          xAI is preparing an updated limited report…
+          Updating the local reference…
         </p>
       )}
       <div className="flex items-center justify-between gap-2">

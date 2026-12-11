@@ -6,10 +6,29 @@ import { MiniTie } from "@/components/rope-figure";
 import { SEQUENCES, TIES, kbStats } from "@/lib/kb";
 import { MORE } from "@/lib/nav";
 import { tieShape, tieShapeLabel, tieThumbnailStep } from "@/lib/kb/tie-factories";
+import { TONIGHT_STAGES, useTonight } from "@/lib/stores/tonight";
+import { hasLinkedReflection, useJournal } from "@/lib/stores/journal";
+import { useLearnProgress } from "@/lib/stores/learn-progress";
+import { useSession } from "@/lib/stores/session";
 
-export const Route = createFileRoute("/")({ component: Home });
+export const Route = createFileRoute("/")({ ssr: false, component: Home });
 
 function Home() {
+  const tonight = useTonight((s) => s.tonight);
+  const entries = useJournal((s) => s.entries);
+  const completed = useLearnProgress((s) => s.completed);
+  const startedAt = useSession((s) => s.startedAt);
+  const activeLesson = useSession((s) => s.tieSlug ?? s.knotSlug);
+  const firstRun = !tonight && !entries.length && !startedAt && !Object.values(completed).some((steps) => steps.length > 0);
+  const stage = tonight?.stage ?? (startedAt ? "Practice" : "Plan");
+  const label = `Continue: ${stage}`;
+  const reflected = hasLinkedReflection(entries, tonight?.id);
+  const beginIfNeeded = () => { if (!useTonight.getState().tonight) useTonight.getState().advance(stage); };
+  const continuation = stage === "Reflect"
+    ? <Link to="/journal" search={{ reflection: !reflected || undefined, tie: tonight?.tieSlug, session: tonight?.id }} onClick={beginIfNeeded}>{label}</Link>
+    : stage === "Practice"
+      ? <Link to="/studio" search={{ tie: activeLesson ? undefined : tonight?.tieSlug }} onClick={beginIfNeeded}>{label}</Link>
+      : <Link to={stage === "Plan" ? "/plan" : stage === "Negotiate" ? "/conversation" : "/aftercare"} onClick={beginIfNeeded}>{label}</Link>;
   const stats = kbStats();
   const featured = TIES.filter((t) =>
     ["single-column", "futomomo", "frog-tie", "mermaid", "karada", "takate-kote"].includes(t.slug),
@@ -37,24 +56,23 @@ function Home() {
           </h1>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-muted">
             A rope playground built for two — learn together, plan a scene, open the camera, and run
-            Studio Analyze when you feel like it. Shears close, safewords sacred, aftercare always.
+            guided self-review when you feel like it. Shears close, safewords sacred, aftercare always.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild size="lg">
-              <Link to="/studio">
-                <Camera />
-                Open studio
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link to="/library">Tie library</Link>
-            </Button>
-          </div>
-          <dl className="mt-10 grid grid-cols-3 gap-4 text-sm">
+          <section aria-label={firstRun ? "Your first practice" : "Tonight's session"} className="mt-6 max-w-lg rounded-xl border border-accent/40 bg-surface p-5">
+            <h2 className="font-display text-2xl">{firstRun ? "Rope handling on an empty prop" : "Tonight's session"}</h2>
+            <p className="mt-2 text-sm text-muted">{firstRun ? "Your recommended first practice · Learn path, step 2. No person in the rope. Camera optional; nothing is assessed from pixels." : stage === "Reflect" && reflected ? "Reflection saved. Return to your notes or plan a new session." : "Pick up where you left off. A saved stage is a bookmark, never consent or safety clearance."}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <Button asChild size="lg" className="h-auto min-h-11 whitespace-normal text-center">
+                {firstRun ? <Link to="/article/$slug" params={{ slug: "rope-basics" }} onClick={() => useTonight.getState().begin()}>Start our first empty-prop practice</Link> : continuation}
+              </Button>
+              {tonight && <Button asChild variant="outline"><Link to="/plan" onClick={() => useTonight.getState().begin()}>Start a new session</Link></Button>}
+            </div>
+          </section>
+          {!firstRun && <dl className="mt-10 grid grid-cols-3 gap-4 text-sm">
             <Stat n={stats.ties} l="ties" />
             <Stat n={stats.knots} l="knots" />
             <Stat n={stats.articles} l="articles" />
-          </dl>
+          </dl>}
         </div>
       </section>
 
@@ -77,29 +95,20 @@ function Home() {
         </div>
       </section>
       <section className="mx-auto max-w-5xl px-5 py-10">
-        <h2 className="mb-1 font-display text-3xl">Start tonight</h2>
-        <p className="mb-4 text-sm text-muted">Five steps, in order. Tap each one.</p>
+        <h2 className="mb-1 font-display text-3xl">One session, five stages</h2>
+        <p className="mb-4 text-sm text-muted">Plan → Negotiate → Practice → Aftercare → Reflect. Each page leads to the next; you can pause at any time.</p>
         <ol className="grid gap-2 md:grid-cols-5">
-          {[
-            { to: "/conversation", t: "Talk", d: "Read the opening questions together." },
-            { to: "/boundaries", t: "Boundaries", d: "Each answers yes / maybe / no, then match." },
-            { to: "/checklist", t: "Pre-scene", d: "Shears, water, phone charged, room ready." },
-            { to: "/library", t: "Pick a tie", d: "Only shared yes ties unlock." },
-            { to: "/aftercare", t: "Aftercare", d: "Plan it now, do it after." },
-          ].map((step, n) => (
-            <li key={step.to}>
-              <Link
-                to={step.to}
-                className="flex min-h-16 items-start gap-3 rounded-lg border border-border bg-surface p-4 hover:border-accent"
-              >
+          {TONIGHT_STAGES.map((step, n) => (
+            <li key={step} aria-current={!firstRun && stage === step ? "step" : undefined}>
+              <div className="flex min-h-16 items-start gap-3 rounded-lg border border-border bg-surface p-4">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-fg">
                   {n + 1}
                 </span>
                 <span>
-                  <span className="block font-display text-xl">{step.t}</span>
-                  <span className="block text-sm text-muted">{step.d}</span>
+                  <span className="block font-display text-xl">{step}</span>
+                  {!firstRun && stage === step && <span className="block text-sm text-accent">Your saved place</span>}
                 </span>
-              </Link>
+              </div>
             </li>
           ))}
         </ol>
@@ -110,8 +119,8 @@ function Home() {
       <section className="mx-auto grid max-w-5xl gap-3 px-5 pb-10 md:grid-cols-3">
         <Card
           icon={<Camera className="size-4" />}
-          title="Studio Analyze"
-          body="Capture a moment together. Selected stills go to xAI once, on your tap — with honest limits and no hidden uploads."
+          title="Guided practice review"
+          body="Compare with the lesson, ask directly, and save your self-reported checks. The optional camera stays a mirror."
         />
         <Card
           icon={<Heart className="size-4" />}

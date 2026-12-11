@@ -9,9 +9,6 @@
  * section, a Deployment falls back to the workspace `run` command, and the
  * dev server is exactly the wrong thing to publish:
  *
- *  - `viteDevServer` is compiled `true`, so `src/lib/ai/guard.server.ts`
- *    accepts the shared development identity on cost-bearing AI endpoints and
- *    relaxes the origin check to allow loopback.
  *  - `src/lib/auth/server.ts` runs Better Auth in development mode rather than
  *    production, which is a different cookie and trust posture.
  *  - `src/lib/db.ts` uses the embedded in-memory PGLite instance, so every
@@ -41,7 +38,7 @@ export const REPLIT_DEPLOY_REFUSAL = [
   "",
   "  A Deployment is refused because, with no build of its own to run, it",
   "  would publish the dev server. That server deliberately accepts a shared",
-  "  development identity on the AI endpoints, runs auth in development mode,",
+  "  development identity, runs auth in development mode,",
   "  and keeps all data in an in-memory database that is discarded on every",
   "  restart. Publishing it would expose those as if they were production",
   "  behaviour.",
@@ -51,8 +48,8 @@ export const REPLIT_DEPLOY_REFUSAL = [
   "    npm run build      # produces .vercel/output/ for a Vercel deployment",
   "",
   "  and satisfy the prerequisites in the README under",
-  "  \"Deployment requirements\" first — HTTPS, a real DATABASE_URL, an xAI key",
-  "  with team-wide Zero Data Retention verified, and real authentication.",
+  "  \"Deployment requirements\" first — HTTPS and production auth/DB configuration",
+  "  when optional account features are enabled.",
   "",
 ].join("\n");
 

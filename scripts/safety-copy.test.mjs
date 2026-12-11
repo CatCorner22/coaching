@@ -152,22 +152,3 @@ test("camera reports and saved journal entries retain visible source provenance"
   assert.match(journal, /SourceEvidence sourceIds=\{e\.sourceIds\}/);
   assert.match(safety, /id=\{safetySourceAnchor\(source\.id\)\}/);
 });
-
-test("the vision prompt keeps its garment/skin discrimination contract", async () => {
-  const analyzeConsent = await readFile("src/lib/ai/analyze-consent.ts", "utf8");
-  assert.match(analyzeConsent, /Garment components are not restraints/);
-  assert.match(analyzeConsent, /bra or lingerie straps/i);
-  assert.match(analyzeConsent, /skin creases, compression folds/i);
-  assert.match(analyzeConsent, /restraint discriminator is visible/i);
-  assert.match(analyzeConsent, /twisted or braided fiber texture/i);
-  // Fail-closed carve-out: the garment rule must never downgrade the
-  // C4-sensitive airway/breathing categories.
-  assert.match(analyzeConsent, /Exception, fail-closed/);
-  assert.match(analyzeConsent, /never downgrades these regions/i);
-
-  const report = await readFile("src/lib/observation/report.ts", "utf8");
-  assert.match(report, /lingerie or garment strap/i);
-  assert.match(report, /lace or elastic edge/i);
-  assert.match(report, /skin crease/i);
-  assert.match(report, /bra band or lingerie edge/i);
-});

@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { articleEvidenceSources, getArticle, getArticleEvidence, getKnot, getTie } from "@/lib/kb";
+import { TonightNext } from "@/components/tonight-next";
 
 export const Route = createFileRoute("/article/$slug")({
   beforeLoad: async ({ params }) => {
@@ -149,6 +150,7 @@ function ArticlePage() {
           </div>
         </div>
       )}
+      {slug === "rope-basics" && <TonightNext stage="Plan" />}
     </article>
   );
 }

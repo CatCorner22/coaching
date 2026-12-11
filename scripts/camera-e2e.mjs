@@ -13,6 +13,8 @@
  * preview attach, quality scoring and capture. Exits non-zero on failure.
  */
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 const OUT = process.env.S ?? ".tanstack/tmp";
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png`, fullPage: false }).catch(() => {});
@@ -29,7 +31,12 @@ const browser = await chromium.launch({
     "--no-proxy-server",
   ],
 });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const ctx = await browser.newContext({
+  viewport: { width: 1440, height: 900 },
+  httpCredentials: process.env.CAMERA_E2E_SITE_PASSWORD
+    ? { username: process.env.SITE_USER ?? "us", password: process.env.CAMERA_E2E_SITE_PASSWORD }
+    : undefined,
+});
 await ctx.grantPermissions(["camera"], { origin: "http://localhost:8080" });
 const page = await ctx.newPage();
 // This build's --use-fake-device-for-media-capture is inert (zero devices in
@@ -53,8 +60,10 @@ await page.addInitScript(() => {
   };
   setInterval(paint, 66);
   paint();
+  window.__syntheticStreams = [];
   const fakeStream = () => {
     const s = canvas.captureStream(15);
+    window.__syntheticStreams.push(s);
     Object.defineProperty(s.getVideoTracks()[0], "label", { value: "Synthetic rope cam" });
     return s;
   };
@@ -140,6 +149,9 @@ try {
   }
   await shot(page, "03-inside");
 
+  await page.goto("http://localhost:8080/negotiate", { waitUntil: "networkidle" });
+  await page.locator('[aria-labelledby="neg-label-photos"] button', { hasText: /^yes$/i }).click();
+
   // Studio: open live camera on the fake device, capture a still.
   await page.goto("http://localhost:8080/studio", { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
@@ -218,7 +230,7 @@ try {
   // path pre-selects the best stills from the clip. Waiting on it also spans
   // the frame-extraction latency the old fixed 2.5s sample raced.
   await page
-    .locator("text=Best three stills pre-selected from the clip")
+    .locator("text=Best three stills pre-selected for image clarity")
     .first()
     .waitFor({ state: "visible", timeout: 15000 });
   const afterAutoStop = await page.locator("body").innerText();
@@ -242,7 +254,7 @@ try {
   // stills once" button satisfies — so a capture that failed internally still
   // reported success. The readiness headlines are rendered from the captured
   // frame's own quality score and cannot appear without one.
-  const READINESS = /good to analyze|stills are hard to read|a little soft|lighting is dim|rope is small in frame/i;
+  const READINESS = /Your local reference is ready/i;
   const readiness = page.locator("p").filter({ hasText: READINESS }).first();
   await readiness.waitFor({ state: "visible", timeout: 15000 }).catch(() => {});
   if (!(await readiness.count())) {
@@ -250,6 +262,9 @@ try {
     throw new Error(`no readiness card after capture — page: ${body.slice(0, 400)}`);
   }
   log("capture produced a still + readiness card:", (await readiness.innerText()).trim());
+
+  await page.goto("http://localhost:8080/negotiate", { waitUntil: "networkidle" });
+  await page.locator('[aria-labelledby="neg-label-photos"] button', { hasText: /^no$/i }).click();
 
   // The tie page has two gates in series: the negotiated-limit gate withholds
   // the taught steps AND the coach panel (practice cam included) until the
@@ -264,7 +279,7 @@ try {
   if (!limitGated) {
     throw new Error("guided tie taught its steps before its negotiated limit was agreed");
   }
-  if (/Practice cam/i.test(academy)) {
+  if (/Practice mirror & self-review/i.test(academy)) {
     throw new Error("the practice cam rendered while the tie's limit gate was closed");
   }
 
@@ -282,7 +297,7 @@ try {
   await page.waitForTimeout(1200);
   academy = await page.locator("body").innerText();
   const blockedBefore =
-    /Practice cam/i.test(academy) && /photos \/ video/i.test(academy) && /limit is a yes/i.test(academy);
+    /Practice mirror & self-review/i.test(academy) && /camera waits for a negotiated photos\/video yes/i.test(academy);
   log("academy cam blocked before photos limit:", blockedBefore);
   await shot(page, "07-academy-blocked");
   if (!blockedBefore) {
@@ -308,56 +323,67 @@ try {
   academy = await page.locator("body").innerText();
   // Positive assertion: the unlocked panel offers its Start camera control —
   // absence of the gate text alone also matched a page with no panel at all.
-  const openAfter = !/limit is a yes/i.test(academy) && /Start camera/i.test(academy);
+  const openAfter = !/camera waits for a negotiated photos\/video yes/i.test(academy) && /Open live camera/i.test(academy);
   log("academy cam unlocked after photos=yes:", openAfter);
   await shot(page, "09-academy-open");
   if (!openAfter) {
     throw new Error("academy practice cam stayed blocked after the photos limit was agreed");
   }
 
-  // Drive the unlocked practice cam end to end. The CLIP goes first, so its
-  // feedback is the first feedback card the page ever shows — with the still
-  // first, its leftover card pre-satisfied the clip assertion and the clip
-  // leg could not fail (the adversarial audit's finding: deleting the
-  // duration hint still passed). Both lesson layouts mount the coach panel;
-  // drive the visible instance.
-  await page.locator("button", { hasText: /^Start camera$/ }).filter({ visible: true }).first().click();
-  await page.waitForTimeout(1800);
-  await page.locator("button", { hasText: /^Record 3s$/ }).filter({ visible: true }).first().click();
-  await page.waitForTimeout(4500);
-  await page.locator("button", { hasText: /^Analyze clip$/ }).filter({ visible: true }).first().waitFor({ state: "visible", timeout: 8000 });
-  await page.locator("button", { hasText: /^Analyze clip$/ }).filter({ visible: true }).first().click();
-  await page.waitForTimeout(3500);
-  let panel = await page.locator("body").innerText();
-  if (/could not|no readable|no frames|resolution is too large|has no readable/i.test(panel)) {
-    throw new Error("clip analysis failed: " + panel.slice(0, 300));
+  const practice = () => page.getByRole("heading", { name: "Practice mirror & self-review", exact: true }).locator("..");
+  const review = () => practice().getByRole("region", { name: "Review this step", exact: true });
+  assert.equal(await review().locator('button[aria-pressed="true"]').count(), 0);
+  assert.equal(await review().getByRole("button", { name: "Save review to Journal", exact: true }).isDisabled(), true);
+  await practice().getByRole("button", { name: "Open live camera", exact: true }).click();
+  await practice().getByRole("button", { name: "Record 7s", exact: true }).click();
+  await practice().locator('[aria-label="Recording in progress"]').waitFor();
+  await practice().getByText("Best three stills pre-selected for image clarity.", { exact: false }).waitFor({ timeout: 25000 });
+  await practice().getByRole("button", { name: "Use selected stills", exact: true }).click();
+  await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").first().waitFor();
+  assert.equal(await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").count(), 3);
+  log("Academy clip recorded and selected as a local reference");
+  const questions = await review().locator("fieldset").all();
+  for (let i = 0; i < questions.length; i++) {
+    await questions[i].getByRole("button", { name: i < 6 ? "No" : "Yes", exact: true }).click();
   }
-  if (!/not validated/.test(panel)) {
-    throw new Error("clip analysis produced no feedback card: " + panel.slice(0, 300));
-  }
-  log("practice cam 3s clip recorded and analyzed to feedback");
-
-  // Reload before the still leg: feedback is component-local state and the
-  // panel offers no reset, so without this the clip's card pre-satisfies the
-  // still assertion and a no-op Snap & hint would pass (Codex's finding —
-  // the mirror of the ordering fix). The negotiated limits persist, so only
-  // the feedback state resets; assert the reset itself before reasserting.
+  await questions[6].getByRole("button", { name: "Not yet", exact: true }).click();
+  await review().getByRole("heading", { name: "Redo this step", exact: true }).waitFor();
+  await questions[6].getByRole("button", { name: "Yes", exact: true }).click();
+  const downloading = page.waitForEvent("download");
+  await review().getByRole("button", { name: "Export review", exact: true }).click();
+  const download = await downloading;
+  await download.saveAs(`${OUT}/academy-review.json`);
+  const record = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(record.label, "Self-reported guided review");
+  assert.equal(record.lesson.slug, "single-column");
+  assert.equal(record.stepIndex, 0);
+  assert.equal(record.outcome, "self_checks_reported");
+  assert.ok(record.timestamp > 0);
+  assert.equal(Object.keys(record.answers).length, questions.length);
+  assert.equal(record.questions.length, questions.length);
+  await review().getByRole("button", { name: "Save review to Journal", exact: true }).click();
+  await review().getByText("Saved to Journal", { exact: true }).waitFor();
+  await review().getByRole("heading", { name: "Review this step", exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, "10-academy-completed-review");
+  log(`Academy full Review this step completed, exported and saved (${questions.length} answers)`);
+  await page.goto("http://localhost:8080/journal", { waitUntil: "networkidle" });
   await page.reload({ waitUntil: "networkidle" });
-  await page.waitForTimeout(1200);
-  panel = await page.locator("body").innerText();
-  if (/not validated/.test(panel)) {
-    throw new Error("feedback card survived the reload — the still assertion would be vacuous");
-  }
-  await page.locator("button", { hasText: /^Start camera$/ }).filter({ visible: true }).first().click();
-  await page.waitForTimeout(1800);
-  await page.locator("button", { hasText: /Snap & hint/ }).filter({ visible: true }).first().click();
-  await page.waitForTimeout(2500);
-  panel = await page.locator("body").innerText();
-  if (!/not validated/.test(panel) || /could not|no readable/i.test(panel)) {
-    throw new Error("practice-cam still produced no feedback card: " + panel.slice(0, 300));
-  }
-  log("practice cam still produced heuristic feedback from a clean page");
-  await shot(page, "10-academy-flows");
+  await page.getByText("Self-reported guided review — step 1", { exact: true }).click();
+  assert.equal(await page.locator("details[open] strong").count(), questions.length);
+  await shot(page, "11-academy-journal");
+  log("Academy Journal record survives reload with complete answers");
+
+  await page.goto("http://localhost:8080/tie/single-column", { waitUntil: "networkidle" });
+  assert.equal(await review().locator('button[aria-pressed="true"]').count(), 0);
+  await practice().getByRole("button", { name: "Open live camera", exact: true }).click();
+  await practice().getByRole("button", { name: "Burst stills", exact: true }).click();
+  await practice().getByRole("region", { name: "Selected practice references", exact: true }).getByRole("img").first().waitFor();
+  log("Academy still capture works independently after reload");
+  await review().locator("fieldset").first().getByRole("button", { name: "Yes", exact: true }).click();
+  await review().getByRole("heading", { name: "Stop & release", exact: true }).waitFor();
+  await page.waitForFunction(() => window.__syntheticStreams.length > 0 && window.__syntheticStreams.every((s) => s.getTracks().every((t) => t.readyState === "ended")));
+  await shot(page, "12-academy-stop");
+  log("Academy body concern escalates to Stop & release and ends camera tracks");
 
   // An uncaught exception or a failed same-origin request during the camera
   // flow is a regression, and printing it after PASS (as this did) hides it.

@@ -13,6 +13,7 @@ export const LOCAL_DATA_KEYS = [
   "knotty-checklist",
   // The live session record: which tie, when it started, and any called stop.
   "knotty-session",
+  "knotty-tonight",
   "musubi-settings",
   "musubi-negotiate",
   "musubi-plan",

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { LearnMediaPanel } from "@/components/learn/learn-media";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -127,6 +128,8 @@ function KnotPage() {
         ) : undefined
       }
     >
+      <details className="lg:hidden rounded-lg border border-border p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted">Preparation, safety &amp; supporting media</summary>
       <BeforeYouStart className="lg:hidden" />
 
       <div className="lg:hidden">
@@ -140,12 +143,11 @@ function KnotPage() {
           knotSlug={slug}
         />
       </div>
-
+      </details>
       <StepProgress step={step} total={knot.steps.length} />
 
-      <StepFilmstrip steps={knot.steps} active={step} onSelect={setStep} />
-
       <StepCard
+        media={<LearnMediaPanel media={(s.media ?? []).filter((m) => m.kind !== "video")} animateDiagram={false} />}
         index={step}
         total={knot.steps.length}
         title={s.title}
@@ -171,6 +173,7 @@ function KnotPage() {
         onNext={goNext}
         canAdvance={!foundation || (confirm.didDo && confirm.didCheck)}
       />
+      <StepFilmstrip steps={knot.steps} active={step} onSelect={setStep} />
 
       <StopStrip items={knot.watch} className="mt-4 rounded-xl border border-danger/20 bg-danger/5 p-5" />
 

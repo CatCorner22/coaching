@@ -4,7 +4,8 @@ import {
   getAuthCapabilitiesBounded,
   type AuthCapabilities,
 } from "./capabilities";
-import { authEnabled, clearLocalAccountData, signOut } from "./client";
+import { clearLocalAccountData, signOut } from "./client";
+import { authEnabled } from "./enabled";
 import { useCurrentUser, useCurrentUserState } from "./use-current-user";
 
 let capabilityRequest: Promise<AuthCapabilities> | null = null;
