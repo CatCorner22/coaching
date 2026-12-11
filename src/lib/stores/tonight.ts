@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { randomId } from "@/lib/random-id";
 import { useSession } from "./session";
-import { safeJsonStorage, syncPersistedAcrossTabs } from "./persist";
+import { persistFailureFor, safeJsonStorage, syncPersistedAcrossTabs } from "./persist";
 
 export const TONIGHT_STAGES = ["Plan", "Negotiate", "Practice", "Aftercare", "Reflect"] as const;
 export type TonightStage = typeof TONIGHT_STAGES[number];
@@ -59,7 +59,8 @@ export const useTonight = create<TonightState>()(persist((set, get) => ({
     if (persisted == null) return current;
     const saved = normalizeTonight((persisted as Partial<TonightState>).tonight);
     const live = current.tonight;
-    return { ...current, tonight: saved && live && live.updatedAt > saved.updatedAt ? live : saved };
+    const keepLive = live && (saved ? live.updatedAt > saved.updatedAt : persistFailureFor("knotty-tonight"));
+    return { ...current, tonight: keepLive ? live : saved };
   },
 }));
 

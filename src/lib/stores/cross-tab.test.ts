@@ -63,7 +63,8 @@ test("tonight retains the live session bookmark when a write fails and navigatio
     const originalStorage = useTonight.persist.getOptions().storage;
     try {
       useTonight.persist.setOptions({ storage: safeJsonStorage() });
-      useTonight.setState({ tonight: { id: "previous", stage: "Reflect", startedAt: 1, updatedAt: 1, tieSlug: "single-column" } });
+      for (const tonight of [null, { id: "previous", stage: "Reflect" as const, startedAt: 1, updatedAt: 1, tieSlug: "single-column" }]) {
+      useTonight.setState({ tonight });
       const saved = backing.get("knotty-tonight")!;
       const storage = globalThis.localStorage;
       const write = storage.setItem.bind(storage);
@@ -79,6 +80,8 @@ test("tonight retains the live session bookmark when a write fails and navigatio
       assert.equal(useTonight.getState().tonight?.tieSlug, "karada");
       assert.equal(useTonight.getState().tonight?.stage, "Aftercare");
       assert.equal(backing.get("knotty-tonight"), saved);
+      storage.setItem = write;
+      }
     } finally {
       useTonight.persist.setOptions({ storage: originalStorage });
       useTonight.setState({ tonight: null });
