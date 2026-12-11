@@ -425,6 +425,24 @@ test("boundaries write-time merge preserves clears against stale snapshots and p
   });
 });
 
+test("boundaries recovers from malformed stamped fields and remains editable", async () => {
+  await boundaryTabs((createStore, backing) => {
+    backing.set("knotty-boundaries", JSON.stringify({ version: 1, state: { fields: {
+      "a:answer:cuffs": null,
+      "b:answer:cuffs": { value: "yes", revision: "broken" },
+      "a:name": { value: {}, revision: 1 },
+      "a:note:health": { value: "Valid note", revision: 1 },
+    } } }));
+    const store = createStore();
+    assert.deepEqual(store.getState().answers, { a: {}, b: {} });
+    assert.equal(store.getState().names.a, "Partner A");
+    assert.equal(store.getState().notes.a.health, "Valid note");
+    assert.doesNotThrow(() => store.getState().setAnswer("a", "cuffs", "no"));
+    assert.equal(store.getState().answers.a.cuffs, "no");
+    assert.doesNotThrow(() => store.getState().clearSide("a"));
+  });
+});
+
 test("boundaries migrates unstamped snapshots without losing names, answers or notes", async () => {
   await boundaryTabs((createStore, backing) => {
     backing.set("knotty-boundaries", JSON.stringify({ version: 0, state: {
