@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CameraCapture, type CaptureResult } from "@/components/camera-capture";
 import { GuidedStepReview } from "@/components/guided-step-review";
 import { CapturedReferences } from "@/components/captured-references";
@@ -45,6 +45,13 @@ function StudioPage() {
   const settings = useSettings();
   const items = useNegotiate((s) => s.items);
   const session = useSession();
+  const seenResetRevision = useRef(session.resetRevision);
+  useEffect(() => {
+    if (seenResetRevision.current === session.resetRevision) return;
+    seenResetRevision.current = session.resetRevision;
+    setChosenStep(session.stepIndex);
+    setReviewEpoch((n) => n + 1);
+  }, [session.resetRevision, session.stepIndex]);
   const kind = selection.startsWith("tie:") ? "tie" : "knot";
   const slug = selection.slice(selection.indexOf(":") + 1);
   const tie = kind === "tie" ? getAcademyTie(slug) : undefined;
@@ -187,7 +194,6 @@ function StudioPage() {
               setMicArmed(false);
               session.reset();
               setChosenStep(0);
-              setReviewEpoch((n) => n + 1);
             }}
           >
             Reset only after release and renewed agreement
