@@ -180,3 +180,23 @@
 .learn-panel .learn-video video {
   background: var(--color-elevated);
 }
+
+@media (width < 768px) {
+  :is(.text-xs, [class~="text-[10px]"], [class~="text-[11px]"]):not(svg *) {
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  :where(button, summary, select, input:not([type="checkbox"], [type="radio"])) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  nav a, a.inline-flex, a.inline-block {
+    min-height: 44px;
+  }
+
+  label:has(input[type="checkbox"]), label:has(input[type="radio"]) {
+    min-height: 44px;
+  }
+}

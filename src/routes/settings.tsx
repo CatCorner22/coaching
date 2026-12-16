@@ -1,12 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  mediaUploadScope,
-  uploadScopeLabel,
-  uploadScopeSettingsDescription,
-  uploadScopeSummary,
-} from "@/lib/media-scope";
 import { eraseAllLocalData } from "@/lib/privacy/local-data";
 import {
   appSyncFilename,
@@ -24,7 +18,6 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const s = useSettings();
-  const uploadScope = mediaUploadScope();
   const [confirmErase, setConfirmErase] = useState(false);
   const [eraseStatus, setEraseStatus] = useState<string | null>(null);
   const [erasing, setErasing] = useState(false);
@@ -55,15 +48,6 @@ function SettingsPage() {
       <p className="text-xs uppercase tracking-[0.22em] text-muted">Protocol</p>
       <h1 className="mt-2 font-display text-4xl">Settings</h1>
       <div className="mt-8 space-y-4">
-        <section className="rounded-lg border border-border bg-surface p-4">
-          <h2 className="font-display text-xl">Upload scope</h2>
-          <p className="mt-2 text-sm text-fg">{uploadScopeLabel(uploadScope)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted">{uploadScopeSummary(uploadScope)}</p>
-          <p className="mt-2 text-xs leading-relaxed text-subtle">
-            {uploadScopeSettingsDescription(uploadScope)} This is an operator setting configured at
-            deploy time (<code>VITE_MEDIA_UPLOAD_SCOPE</code>), not a per-batch choice.
-          </p>
-        </section>
         <Field label="Your name / title" value={s.riggerName} onChange={(v) => s.set({ riggerName: v })} />
         <Field label="Other participant's name / title" value={s.bottomName} onChange={(v) => s.set({ bottomName: v })} />
         <Field label="Optional agreed honorific" value={s.honorific} onChange={(v) => s.set({ honorific: v })} />
@@ -118,8 +102,7 @@ function SettingsPage() {
               s.set({ voice: event.target.checked });
             }}
           />
-          Enable sultry female cloud voice; send each reviewed spoken line to xAI TTS after a
-          privacy preflight
+          Enable device speech for reviewed lesson text (installed local voices preferred)
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -200,39 +183,15 @@ function SettingsPage() {
           )}
         </section>
         <section className="rounded-lg border border-border bg-surface p-4">
-          <h2 className="font-display text-xl">Nyx photo nudes</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Academy lessons show eight nude studies per step. When real photo files exist in{" "}
-            <code className="text-xs">public/instructor/nyx/nude/</code>, they replace the illustrated
-            fallbacks automatically.
-          </p>
-          <p className="mt-2 text-xs leading-relaxed text-subtle">
-            Generate with your xAI Grok Imagine developer key on a machine where that key is exported
-            in the shell environment, then run{" "}
-            <code className="text-xs">npm run generate:nyx-nudes</code> and commit the WebP files.
-            Built-in Cursor and Hugging Face generators refuse nude prompts in this environment.
-          </p>
-        </section>
-        <section className="rounded-lg border border-border bg-surface p-4">
           <h2 className="font-display text-2xl">Local data</h2>
           <p className="mt-2 text-xs leading-relaxed text-muted">
             Names and titles, safewords, negotiation choices and notes, plans, kit state, and journal
-            summaries are stored unencrypted in this browser profile until erased. The app holds
-            current captures in page memory; pressing Analyze sends selected compressed stills and
-            generic labels through the app server to xAI. Cloud voice uses a warm female coach
-            voice via xAI TTS. Each selected-media analysis and reviewed cloud-voice line is sent
-            only after a non-sensitive request confirms the deployment's zero-data-retention
-            setting; every media or audio response must confirm it again before the app reads the
-            body. A missing confirmation is discarded, but a request already initiated cannot be
-            recalled. Providers may log or retain transmitted data according to their service and
-            workspace settings. Browser speech recognition may use a browser-vendor service. This
-            remains unsuitable for a shared or monitored device.
+            summaries and self-reported review answers are stored unencrypted in this browser profile until erased. Captures stay in this tab's memory and are not saved in the Journal. No images or review answers go to an AI provider. Exported reviews and backups are files you control. Device speech prefers installed local voices, but other available browser voices may use a vendor service. Browser speech recognition may also use a browser-vendor service and is never a safeword guarantee. This remains unsuitable for a shared or monitored device.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">
-            Erase attempts to remove Knotty's named site-storage records, clear this tab's voice
-            cache, signal other open Knotty tabs to reload, and delete legacy still storage. It does
+            Erase attempts to remove Knotty's named site-storage records, stop this tab's speech, signal other open Knotty tabs to reload, and delete legacy still storage. It does
             not sign you out or remove authentication cookies, downloaded exports, device backups,
-            browser or server logs, provider-side copies, or requests already transmitted.
+            browser or server logs, or browser-vendor speech requests already transmitted.
             Knotty deliberately retains one minimal account-ID marker so it can block one signed-in
             account from inheriting another account's local content; the marker contains no notes,
             captures, plans, or journal text.

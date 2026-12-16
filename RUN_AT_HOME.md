@@ -2,9 +2,7 @@
 
 The app runs on your computer. Your phones open it over your home Wi-Fi.
 Local practice captures stay in page memory on the device you use, until you
-discard them or close the page. Optional cloud analysis sends selected stills
-to xAI only when configured and explicitly submitted; it is off in this local
-built mode. Settings, limits, journal and boundaries are saved in browser storage.
+discard them or close the page. Guided review uses authored step checks and your answers. There is no paid AI or image upload.
 
 ## What you need
 

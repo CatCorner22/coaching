@@ -41,7 +41,7 @@ function KnowledgePage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-10">
+    <div className="knowledge-page mx-auto max-w-3xl px-5 py-10">
       <p className="text-xs uppercase tracking-[0.22em] text-muted">BDSM knowledge base</p>
       <h1 className="mt-2 font-display text-4xl">Knowledge base</h1>
       <p className="mt-3 text-sm text-muted">
@@ -49,25 +49,6 @@ function KnowledgePage() {
         curated local entries without generating individualized rope instructions. Evidence status
         and source anchors appear on each article.
       </p>
-      {!usableQuery && (
-        <section className="mt-6" aria-labelledby="browse-topics">
-          <h2 id="browse-topics" className="font-display text-2xl">Browse by topic</h2>
-          <p className="mt-2 text-sm text-muted">This app does not coach hard-limit or edge activities. Suspension needs qualified hands-on instruction.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {KNOWLEDGE_TOPICS.map((topic) => (
-              <div key={topic.title} className="rounded-lg border border-border bg-surface p-4">
-                <h3 className="font-display text-xl">{topic.title}</h3>
-                <ul className="mt-2">
-                  {topic.slugs.map((slug) => {
-                    const article = ARTICLES.find((entry) => entry.slug === slug);
-                    return article ? <li key={slug}><Link to="/article/$slug" params={{ slug }} className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">{article.title}</Link></li> : null;
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
       <div className="mt-6 flex gap-2">
         <input
           value={q}
@@ -79,8 +60,8 @@ function KnowledgePage() {
           }}
           maxLength={600}
           placeholder="Try: karada, TK, shears, where do I start"
-          aria-label="guide"
-          className="h-11 flex-1 rounded-md border border-border bg-elevated px-3 text-sm"
+          aria-label="Search the knowledge base"
+          className="h-11 min-w-0 flex-1 rounded-md border border-border bg-elevated px-3 text-sm"
         />
         <Button onClick={ask} disabled={!usableQuery}>
           Find entries
@@ -134,6 +115,25 @@ function KnowledgePage() {
           No curated local entry matched that wording. Try consent, privacy, aftercare, nerves,
           equipment, or emergency release.
         </p>
+      )}
+      {!usableQuery && (
+        <section className="mt-6" aria-labelledby="browse-topics">
+          <h2 id="browse-topics" className="font-display text-2xl">Browse by topic</h2>
+          <p className="mt-2 text-sm text-muted">This app does not coach hard-limit or edge activities. Suspension needs qualified hands-on instruction.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {KNOWLEDGE_TOPICS.map((topic) => (
+              <div key={topic.title} className="rounded-lg border border-border bg-surface p-4">
+                <h3 className="font-display text-xl">{topic.title}</h3>
+                <ul className="mt-2">
+                  {topic.slugs.map((slug) => {
+                    const article = ARTICLES.find((entry) => entry.slug === slug);
+                    return article ? <li key={slug}><Link to="/article/$slug" params={{ slug }} className="inline-flex min-h-11 items-center text-sm text-accent hover:underline">{article.title}</Link></li> : null;
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
       {!actionFirst && !usableQuery && (
         <section className="mt-10">

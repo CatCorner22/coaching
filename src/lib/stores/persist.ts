@@ -458,8 +458,7 @@ export function mergeJournalEntriesById(
 
   const byId = new Map<string, IdentifiedEntry>();
   const anonymous: unknown[] = [];
-  // Incoming first so the writing tab's version of a shared id wins; entries are
-  // immutable once written, so this only matters for a rewritten row.
+  // Legacy rows keep incoming-first resolution; edited rows carry a revision.
   for (const entry of [...(incoming as IdentifiedEntry[]), ...(existing as IdentifiedEntry[])]) {
     if (!entry || typeof entry !== "object") continue;
     const id = (entry as { id?: unknown }).id;
@@ -467,7 +466,18 @@ export function mergeJournalEntriesById(
       anonymous.push(entry);
       continue;
     }
-    if (removed.has(id) || byId.has(id)) continue;
+    if (removed.has(id)) continue;
+    const previous = byId.get(id);
+    if (previous) {
+      const stamp = (row: unknown) => {
+        const value = (row as { updatedAt?: unknown }).updatedAt;
+        return typeof value === "number" && Number.isFinite(value) ? value : 0;
+      };
+      const nextStamp = stamp(entry);
+      const previousStamp = stamp(previous);
+      if (nextStamp < previousStamp || nextStamp === previousStamp &&
+        (nextStamp === 0 || JSON.stringify(entry) <= JSON.stringify(previous))) continue;
+    }
     byId.set(id, entry);
   }
 

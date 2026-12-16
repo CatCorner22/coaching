@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { randomId } from "@/lib/random-id";
+import { parseReviewRecord, type GuidedReviewRecord } from "@/lib/guided-review";
 import { persist } from "zustand/middleware";
 import type { Disposition, SourceId } from "@/lib/observation/report";
 import { SAFETY_SOURCE_IDS } from "@/lib/kb/sources";
@@ -12,6 +13,9 @@ import {
 } from "./persist";
 
 export type JournalEntry = {
+  reflection?: Reflection;
+  updatedAt?: number;
+  review?: GuidedReviewRecord;
   id: string;
   at: number;
   tieSlug?: string;
@@ -23,6 +27,42 @@ export type JournalEntry = {
   sourceIds: SourceId[];
 };
 
+export type Reflection = {
+  partnerA: string;
+  partnerB: string;
+  aftercareGiven: string;
+  aftercareNeeded: string;
+  followUp: string;
+  sessionId?: string;
+};
+
+export type ReflectionInput = { notes: string; tieSlug?: string; reflection: Reflection };
+
+export function hasLinkedReflection(entries: readonly JournalEntry[], sessionId?: string): boolean {
+  return Boolean(sessionId && entries.some((entry) => entry.reflection?.sessionId === sessionId));
+}
+
+function normalizeReflection(value: unknown): Reflection | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const row = value as Record<string, unknown>;
+  const text = (key: string) => typeof row[key] === "string" ? row[key].trim().slice(0, 400) : "";
+  return {
+    partnerA: text("partnerA"), partnerB: text("partnerB"),
+    aftercareGiven: text("aftercareGiven"), aftercareNeeded: text("aftercareNeeded"),
+    followUp: text("followUp"), sessionId: text("sessionId").slice(0, 100) || undefined,
+  };
+}
+
+function reflectionFields(input: ReflectionInput): ReflectionInput {
+  const reflection = normalizeReflection(input.reflection);
+  const notes = typeof input.notes === "string" ? input.notes.trim().slice(0, 400) : "";
+  if (!reflection || ![notes, reflection.partnerA, reflection.partnerB,
+    reflection.aftercareGiven, reflection.aftercareNeeded, reflection.followUp].some(Boolean)) {
+    throw new Error("Write at least one reflection before saving.");
+  }
+  return { notes, reflection, tieSlug: typeof input.tieSlug === "string" ? input.tieSlug.trim().slice(0, 100) || undefined : undefined };
+}
+
 type JournalState = {
   entries: JournalEntry[];
   /**
@@ -32,6 +72,8 @@ type JournalState = {
   removedIds: string[];
   nerveHits: number;
   add: (e: Omit<JournalEntry, "id" | "at">) => string;
+  addReflection: (input: ReflectionInput) => string;
+  updateReflection: (id: string, expectedUpdatedAt: number, input: ReflectionInput) => boolean;
   remove: (id: string) => void;
   clear: () => void;
   /** Merge a decrypted backup in, never replacing what is already here. */
@@ -57,7 +99,7 @@ const SOURCE_IDS = new Set<SourceId>(SAFETY_SOURCE_IDS);
  * twice still dedupes and two different rows do not.
  */
 function contentId(row: Partial<JournalEntry>, at: number): string {
-  const material = `${at}|${row.minutes ?? ""}|${String(row.notes ?? "")}|${row.tieSlug ?? ""}`;
+  const material = `${at}|${row.minutes ?? ""}|${String(row.notes ?? "")}|${row.tieSlug ?? ""}${row.reflection ? `|${JSON.stringify(normalizeReflection(row.reflection))}` : ""}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < material.length; i += 1) {
     hash ^= material.charCodeAt(i);
@@ -80,6 +122,9 @@ function normalizeJournalEntry(value: unknown): JournalEntry | null {
         ? row.id.slice(0, 100)
         : contentId(row, Number.isFinite(at) ? at : 0),
     at: Number.isFinite(at) && at > 0 ? at : Date.now(),
+    updatedAt: typeof row.updatedAt === "number" && Number.isFinite(row.updatedAt) && row.updatedAt > 0
+      ? row.updatedAt : undefined,
+    reflection: normalizeReflection(row.reflection),
     tieSlug: typeof row.tieSlug === "string" ? row.tieSlug.slice(0, 100) : undefined,
     minutes: Number.isFinite(minutes) ? Math.max(0, Math.min(24 * 60, Math.round(minutes))) : 0,
     notes: String(row.notes ?? "").slice(0, 400),
@@ -87,6 +132,7 @@ function normalizeJournalEntry(value: unknown): JournalEntry | null {
       ? row.flags.filter((flag): flag is string => typeof flag === "string").slice(0, 20).map((flag) => flag.slice(0, 80))
       : [],
     disposition,
+    review: parseReviewRecord(row.review),
     limitations: Array.isArray(row.limitations)
       ? row.limitations.filter((item): item is string => typeof item === "string").slice(0, 6).map((item) => item.slice(0, 240))
       : ["Legacy entry: no structured limitation record was stored."],
@@ -104,6 +150,20 @@ export const useJournal = create<JournalState>()(
       entries: [],
       removedIds: [],
       nerveHits: 0,
+      addReflection: (input) => {
+        const fields = reflectionFields(input);
+        return get().add({ ...fields, minutes: 0, flags: [], limitations: [], sourceIds: [],
+          disposition: "lower_consequence_learning_only", updatedAt: Date.now() });
+      },
+      updateReflection: (id, expectedUpdatedAt, input) => {
+        const fields = reflectionFields(input);
+        void useJournal.persist.rehydrate();
+        const entry = get().entries.find((row) => row.id === id);
+        if (!entry?.reflection || (entry.updatedAt ?? entry.at) !== expectedUpdatedAt) return false;
+        set({ entries: get().entries.map((row) => row.id === id
+          ? { ...row, ...fields, updatedAt: Math.max(Date.now(), expectedUpdatedAt + 1) } : row) });
+        return true;
+      },
       add: (e) => {
         const id = randomId();
         const nerve = e.flags.some((f) => /nerve|radial|numb/i.test(f)) ? 1 : 0;
@@ -139,7 +199,7 @@ export const useJournal = create<JournalState>()(
           .map(normalizeJournalEntry)
           .filter((entry): entry is JournalEntry => entry !== null);
         const merged = mergeJournalEntriesById(
-          normalized,
+          normalized.filter((row) => !existing.some((local) => local.id === row.id)),
           existing,
           incomingRemoved,
           existingRemoved,

@@ -1,4 +1,5 @@
-import { authClient, authEnabled } from "./client";
+import { authClient } from "./client";
+import { authEnabled } from "./enabled";
 
 /** Normalized user shape used across the app, auth on or off. */
 export type AppUser = {

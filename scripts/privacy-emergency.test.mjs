@@ -48,13 +48,13 @@ test("every pre-consent gate state offers emergency access without consent", () 
 test("Studio keeps mobile stop above navigation with room to scroll controls clear", () => {
   const source = files["src/routes/studio.tsx"];
   assert.match(source, /pb-36 md:pb-8/);
-  const bar = source.slice(source.indexOf('<div className="fixed inset-x-0'), source.indexOf('{!stopped && yellowAt'));
+  const bar = source.slice(source.indexOf('<div className="fixed inset-x-0'), source.indexOf('{session.yellowAt !== null'));
   assert.match(bar, /bottom-\[calc\(4rem\+env\(safe-area-inset-bottom\)\)\]/);
   assert.match(bar, /z-50[^"]*md:hidden/);
   assert.match(files["src/components/app-shell.tsx"], /fixed inset-0 z-40 bg-black/);
   assert.match(files["src/components/app-shell.tsx"], /pathname === "\/studio"\s*\? "\[--more-bottom:calc\(8rem\+env\(safe-area-inset-bottom\)\)\]"/);
   assert.match(files["src/components/app-shell.tsx"], /max-h-\[min\(60dvh,calc\(100dvh_-_var\(--more-bottom\)_-_1rem\)\)\]/);
-  assert.match(bar, /onClick=\{\(\) => stopSession\("safeword-button"\)\}/);
+  assert.match(bar, /onClick=\{\(\) => session\.stop\("safeword-button"\)\}/);
   assert.match(bar, /<Link to="\/emergency">Emergency · session stopped<\/Link>/);
   assert.match(bar, /Stop · \{settings\.safeword\}/);
 });
@@ -84,9 +84,9 @@ test("emergency call action never assumes a US emergency number", () => {
 test("privacy copy distinguishes browser, app-server, provider, and unerased data", () => {
   const copy = `${files["src/components/app-shell.tsx"]}\n${files["src/routes/index.tsx"]}\n${files["src/routes/settings.tsx"]}`;
   assert.doesNotMatch(copy, /private rope studio|private\. local journal/i);
-  assert.match(copy, /through the app server to xAI/i);
+  assert.match(copy, /No images or review answers go to an AI provider/i);
   assert.match(copy, /does\s+not sign you out or remove authentication cookies/i);
-  assert.match(copy, /provider-side copies/i);
+  assert.match(copy, /browser-vendor speech requests already transmitted/i);
   assert.match(copy, /stored unencrypted/i);
 });
 

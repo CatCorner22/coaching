@@ -1,5 +1,4 @@
 /** Warm, lower-register female coach delivery for Academy verbal instructions. */
-export const COACH_CLOUD_VOICE_ID = "ara";
 
 export const COACH_BROWSER_VOICE = {
   rate: 0.86,
@@ -48,13 +47,14 @@ function isFemaleVoice(voice: SpeechSynthesisVoice) {
 
 export function pickCoachBrowserVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
-  const english = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
+  const pool = voices.some((v) => v.localService) ? voices.filter((v) => v.localService) : voices;
+  const english = pool.filter((v) => v.lang.toLowerCase().startsWith("en"));
   const female = english.filter(isFemaleVoice);
   for (const preferred of PREFERRED_FEMALE_NAMES) {
     const match = female.find((v) => v.name.includes(preferred));
     if (match) return match;
   }
-  return female[0] ?? english[0] ?? null;
+  return female[0] ?? english[0] ?? pool[0] ?? null;
 }
 
 export async function loadCoachBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -87,9 +87,9 @@ export function applyCoachBrowserVoice(
 }
 
 export function coachVoiceCacheKey(text: string) {
-  return `${COACH_CLOUD_VOICE_ID}:${text}`;
+  return `browser:${text}`;
 }
 
-export function coachVoiceLabel(cloudEnabled: boolean) {
-  return cloudEnabled ? "Sultry female voice · cloud" : "Sultry female voice · browser";
+export function coachVoiceLabel(_enabled?: boolean) {
+  return "Listen · device voice";
 }

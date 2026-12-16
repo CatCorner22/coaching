@@ -5,9 +5,9 @@ import {
   getAuthCapabilitiesBounded,
   type AuthCapabilities,
 } from "@/lib/auth/capabilities";
-import { authEnabled, GROK_PROVIDERS, signIn } from "@/lib/auth/client";
+import { authEnabled } from "@/lib/auth/enabled";
+import { GROK_PROVIDERS } from "@/lib/auth/providers";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { mediaUploadScope, uploadScopeLoginLine } from "@/lib/media-scope";
 
 export const Route = createFileRoute("/login")({ component: LoginPage });
 
@@ -18,14 +18,16 @@ function LoginPage() {
   const [capabilities, setCapabilities] = useState<AuthCapabilities | null>(null);
   const [capabilityError, setCapabilityError] = useState<string | null>(null);
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
+  const [signIn, setSignIn] = useState<typeof import("@/lib/auth/client").signIn | null>(null);
 
   useEffect(() => {
     if (!authEnabled) return;
     let current = true;
     setCapabilityError(null);
-    void getAuthCapabilitiesBounded()
-      .then((next) => {
+    void Promise.all([getAuthCapabilitiesBounded(), import("@/lib/auth/client")])
+      .then(([next, client]) => {
         if (current) {
+          setSignIn(() => client.signIn);
           setCapabilities(next);
           setCapabilityError(null);
         }
@@ -50,7 +52,7 @@ function LoginPage() {
         <h1 className="mt-3 font-display text-4xl leading-none">Sign in together</h1>
         <p className="mt-4 text-sm leading-relaxed text-muted">
           Your private rope studio. Sign in once — then one checkbox on the home screen unlocks
-          everything, including Studio Analyze when you choose it.
+          your learning and guided practice tools.
         </p>
         {isPending ? (
           <p className="mt-6 text-sm text-muted" role="status">
@@ -60,7 +62,7 @@ function LoginPage() {
           capabilityError ? (
             <div className="mt-6 rounded-lg border border-danger/40 p-4">
               <p className="text-sm text-danger-text" role="alert">
-                {capabilityError} Cloud analysis remains unavailable until this check succeeds.
+                {capabilityError} Sign-in remains unavailable until this check succeeds.
               </p>
               <Button
                 className="mt-3"
@@ -81,8 +83,9 @@ function LoginPage() {
               <Button
                 key={provider.providerId}
                 variant="outline"
-                disabled={activeProvider !== null}
+                disabled={activeProvider !== null || signIn === null}
                 onClick={() => {
+                  if (!signIn) return;
                   setError(null);
                   setActiveProvider(provider.providerId);
                   void signIn(provider.providerId, { callbackURL: "/", errorCallbackURL: "/login" })
@@ -102,7 +105,7 @@ function LoginPage() {
           <p className="mt-6 text-sm leading-relaxed text-muted" role="status">
             {capabilities.gateIdentity
               ? "This deployment uses its hosting access gate. Open the app through that gate, then reload this page if your session is not detected."
-              : "No sign-in provider is configured for this deployment. Cloud analysis remains unavailable."}
+              : "No sign-in provider is configured for this deployment."}
           </p>
         )}
         {error && (
@@ -112,7 +115,7 @@ function LoginPage() {
         )}
         <p className="mt-6 text-xs leading-relaxed text-subtle">
           Sign-in does not make an image anonymous or verify consent, age, physiology, technique,
-          or safety. {uploadScopeLoginLine(mediaUploadScope())}
+          or safety. Camera images and self-reviews are not sent for model analysis.
           To prevent one account from inheriting another person's notes on a shared device, starting
           or ending an account session clears Knotty's local settings, negotiation, plan, and journal.
         </p>

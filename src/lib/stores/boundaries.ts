@@ -22,7 +22,13 @@ const KEY = "knotty-boundaries";
 const SIDES = ["a", "b"] as const;
 
 function fieldsOf(data?: Partial<Data>): Record<string, Field> {
-  if (data?.fields) return data.fields;
+  if (data?.fields && typeof data.fields === "object" && !Array.isArray(data.fields)) {
+    return Object.fromEntries(Object.entries(data.fields).filter(([, field]) =>
+      field && typeof field === "object" &&
+      (typeof field.value === "string" || field.value === null) &&
+      typeof field.revision === "number" && Number.isFinite(field.revision) && field.revision >= 0,
+    ));
+  }
   const fields: Record<string, Field> = {};
   for (const side of SIDES) {
     if (typeof data?.names?.[side] === "string") fields[`${side}:name`] = { value: data.names[side], revision: 0 };

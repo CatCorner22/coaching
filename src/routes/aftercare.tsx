@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/utils";
+import { TonightNext } from "@/components/tonight-next";
 
 export const Route = createFileRoute("/aftercare")({ component: AftercarePage });
 
@@ -57,6 +58,7 @@ function AftercarePage() {
           </li>
         ))}
       </ul>
+      <TonightNext stage="Reflect" />
     </div>
   );
 }

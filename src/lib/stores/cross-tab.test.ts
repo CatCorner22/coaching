@@ -5,6 +5,164 @@ import { normalizeCompleted } from "./learn-progress.ts";
 import { mergeJournalEntriesById, unionRemovedIds } from "./persist.ts";
 import { normalizeNegotiationItems } from "./negotiate.ts";
 
+test("Journal edits preserve newer revisions in either write order and respect deletion", () => {
+  const old = { id: "reflection", at: 1, updatedAt: 10, notes: "Old note" };
+  const fresh = { ...old, updatedAt: 20, notes: "New note" };
+  for (const [incoming, existing] of [[[old], [fresh]], [[fresh], [old]]]) {
+    assert.deepEqual(mergeJournalEntriesById(incoming, existing, [], [])?.entries, [fresh]);
+    assert.deepEqual(mergeJournalEntriesById(incoming, existing, ["reflection"], [])?.entries, []);
+  }
+  const concurrent = { ...fresh, notes: "Another edit" };
+  assert.deepEqual(mergeJournalEntriesById([fresh], [concurrent], [], []), mergeJournalEntriesById([concurrent], [fresh], [], []));
+});
+
+test("restoring a newer backup keeps the local reflection and truthfully reports already present", async () => {
+  const { useJournal } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [], nerveHits: 0 });
+  useJournal.getState().addReflection({ notes: "Local edit", reflection: { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "" } });
+  const local = useJournal.getState().entries[0];
+  const result = useJournal.getState().importEntries([{ ...local, notes: "Later backup edit", updatedAt: local.updatedAt! + 100 }], []);
+  assert.equal(result.alreadyPresent, 1);
+  assert.equal(useJournal.getState().entries[0].notes, "Local edit");
+});
+
+test("local reflections validate empty input, edit with revision checks, survive import and cannot revive deletion", async () => {
+  const { useJournal } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [], nerveHits: 0 });
+  const reflection = { partnerA: "Relaxed", partnerB: "Wanted space", aftercareGiven: "Water", aftercareNeeded: "Warmth", followUp: "Check in tomorrow", sessionId: "tonight-1" };
+  const id = useJournal.getState().addReflection({ notes: " Empty-prop practice ", tieSlug: "single-column", reflection });
+  const entry = useJournal.getState().entries[0];
+  assert.equal(entry.notes, "Empty-prop practice");
+  assert.deepEqual(entry.reflection, reflection);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Updated practice", reflection }), true);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Stale draft", reflection }), false);
+  assert.equal(useJournal.getState().entries[0].notes, "Updated practice");
+  useJournal.getState().remove(id);
+  assert.equal(useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Deleted draft", reflection }), false);
+  useJournal.getState().importEntries([entry], []);
+  assert.equal(useJournal.getState().entries.length, 0);
+  assert.throws(() => useJournal.getState().addReflection({ notes: " ", reflection: { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "" } }), /at least one/);
+  assert.throws(() => useJournal.getState().addReflection({ notes: "", reflection: null as never }), /at least one/);
+  const restored = { ...entry, id: "restored", reflection: { ...reflection, partnerA: "x".repeat(800) } };
+  useJournal.getState().importEntries([restored], []);
+  assert.equal(useJournal.getState().entries[0].reflection?.partnerA.length, 400);
+  assert.equal(useJournal.getState().entries[0].reflection?.sessionId, "tonight-1");
+});
+
+test("tonight retains the live session bookmark when a write fails and navigation rehydrates older storage", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const backing = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => backing.get(key) ?? null,
+    setItem: (key: string, value: string) => { backing.set(key, value); },
+    removeItem: (key: string) => { backing.delete(key); },
+  } });
+  try {
+    const { useTonight } = await import("./tonight.ts");
+    const { safeJsonStorage } = await import("./persist.ts");
+    const originalStorage = useTonight.persist.getOptions().storage;
+    try {
+      useTonight.persist.setOptions({ storage: safeJsonStorage() });
+      for (const tonight of [null, { id: "previous", stage: "Reflect" as const, startedAt: 1, updatedAt: 1, tieSlug: "single-column" }]) {
+      useTonight.setState({ tonight });
+      const saved = backing.get("knotty-tonight")!;
+      const storage = globalThis.localStorage;
+      const write = storage.setItem.bind(storage);
+      storage.setItem = (key, value) => {
+        if (key === "knotty-tonight") throw new DOMException("quota", "QuotaExceededError");
+        write(key, value);
+      };
+      useTonight.getState().begin();
+      const id = useTonight.getState().tonight!.id;
+      useTonight.getState().advance("Practice", "karada");
+      useTonight.getState().advance("Aftercare");
+      assert.equal(useTonight.getState().tonight?.id, id);
+      assert.equal(useTonight.getState().tonight?.tieSlug, "karada");
+      assert.equal(useTonight.getState().tonight?.stage, "Aftercare");
+      assert.equal(backing.get("knotty-tonight"), saved);
+      storage.setItem = write;
+      }
+    } finally {
+      useTonight.persist.setOptions({ storage: originalStorage });
+      useTonight.setState({ tonight: null });
+    }
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+    const { resetPersistFailure } = await import("./persist.ts");
+    resetPersistFailure();
+  }
+});
+
+test("tonight follows all five stages, retains its tie, completes only its current reflection, and restarts with a new identity", async () => {
+  const { useTonight, TONIGHT_STAGES, normalizeTonight } = await import("./tonight.ts");
+  useTonight.setState({ tonight: null });
+  useTonight.getState().begin();
+  const id = useTonight.getState().tonight!.id;
+  for (const stage of TONIGHT_STAGES) {
+    useTonight.getState().advance(stage, stage === "Negotiate" ? "single-column" : undefined);
+    assert.equal(useTonight.getState().tonight?.stage, stage);
+    assert.equal(useTonight.getState().tonight?.id, id);
+  }
+  assert.equal(useTonight.getState().tonight?.tieSlug, "single-column");
+  useTonight.getState().finish("other-session");
+  assert.equal(useTonight.getState().tonight?.completedAt, undefined);
+  useTonight.getState().finish(id);
+  assert.ok(useTonight.getState().tonight?.completedAt);
+  const saved = useTonight.getState().tonight;
+  assert.deepEqual(normalizeTonight(JSON.parse(JSON.stringify(saved))), saved);
+  useTonight.getState().advance("Practice", null);
+  assert.equal(useTonight.getState().tonight?.tieSlug, undefined);
+  useTonight.getState().finish(id);
+  assert.equal(useTonight.getState().tonight?.stage, "Practice");
+  useTonight.getState().begin();
+  assert.notEqual(useTonight.getState().tonight?.id, id);
+  assert.equal(useTonight.getState().tonight?.stage, "Plan");
+  for (const invalid of [null, {}, { ...saved, stage: "unsafe" }, { ...saved, updatedAt: Infinity }]) assert.equal(normalizeTonight(invalid), null);
+});
+
+test("a new tonight session clears the old practice clock but cannot clear a stop", async () => {
+  const { useTonight } = await import("./tonight.ts");
+  const { useSession } = await import("./session.ts");
+  useSession.setState({ stopped: false, startedAt: 100, lastCheckAt: 200, elapsed: 300 });
+  useTonight.getState().begin();
+  assert.equal(useSession.getState().startedAt, null);
+  assert.equal(useSession.getState().lastCheckAt, null);
+  assert.equal(useSession.getState().elapsed, 0);
+  useSession.getState().stop("safeword");
+  useTonight.getState().begin();
+  assert.equal(useSession.getState().stopped, true);
+  useSession.setState({ stopped: false });
+});
+
+test("creating a missing tonight bookmark while resuming preserves the running clock", async () => {
+  const { useTonight } = await import("./tonight.ts");
+  const { useSession } = await import("./session.ts");
+  useTonight.setState({ tonight: null });
+  const startedAt = Date.now() - 5000;
+  const lastCheckAt = startedAt + 1000;
+  useSession.setState({ stopped: false, startedAt, lastCheckAt, elapsed: 5 });
+  useTonight.getState().advance("Practice");
+  assert.equal(useSession.getState().startedAt, startedAt);
+  assert.equal(useSession.getState().lastCheckAt, lastCheckAt);
+  assert.equal(useSession.getState().elapsed, 5);
+  assert.equal(useTonight.getState().tonight?.stage, "Practice");
+});
+
+test("reflection completion follows existing session links after unlink and delete", async () => {
+  const { useJournal, hasLinkedReflection } = await import("./journal.ts");
+  useJournal.setState({ entries: [], removedIds: [] });
+  const reflection = { partnerA: "", partnerB: "", aftercareGiven: "", aftercareNeeded: "", followUp: "", sessionId: "current" };
+  const id = useJournal.getState().addReflection({ notes: "Note", reflection });
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), true);
+  const entry = useJournal.getState().entries[0];
+  useJournal.getState().updateReflection(id, entry.updatedAt!, { notes: "Note", reflection: { ...reflection, sessionId: undefined } });
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), false);
+  useJournal.getState().remove(id);
+  assert.equal(hasLinkedReflection(useJournal.getState().entries, "current"), false);
+  assert.equal(hasLinkedReflection([], undefined), false);
+});
+
 test("learn progress survives a persisted map of the wrong shape", () => {
   assert.deepEqual(normalizeCompleted({ "tie:karada": 3 }), {});
   assert.deepEqual(normalizeCompleted({ "tie:karada": [2, 0, 0, "1", null] }), {
@@ -309,6 +467,24 @@ test("boundaries write-time merge preserves clears against stale snapshots and p
     assert.deepEqual(createStore().getState().answers, { a: { rope: "maybe" }, b: {} });
     b.getState().clearSide("a");
     assert.deepEqual(createStore().getState().answers, { a: {}, b: {} });
+  });
+});
+
+test("boundaries recovers from malformed stamped fields and remains editable", async () => {
+  await boundaryTabs((createStore, backing) => {
+    backing.set("knotty-boundaries", JSON.stringify({ version: 1, state: { fields: {
+      "a:answer:cuffs": null,
+      "b:answer:cuffs": { value: "yes", revision: "broken" },
+      "a:name": { value: {}, revision: 1 },
+      "a:note:health": { value: "Valid note", revision: 1 },
+    } } }));
+    const store = createStore();
+    assert.deepEqual(store.getState().answers, { a: {}, b: {} });
+    assert.equal(store.getState().names.a, "Partner A");
+    assert.equal(store.getState().notes.a.health, "Valid note");
+    assert.doesNotThrow(() => store.getState().setAnswer("a", "cuffs", "no"));
+    assert.equal(store.getState().answers.a.cuffs, "no");
+    assert.doesNotThrow(() => store.getState().clearSide("a"));
   });
 });
 

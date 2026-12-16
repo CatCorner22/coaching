@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { selectedReferenceFrames } from "./references.ts";
 import {
   pickBest,
   privacySafeQualityHint,
@@ -7,6 +8,16 @@ import {
   scoreFrame,
   worstFrameQuality,
 } from "./quality.ts";
+
+test("selected reference frames preserve all stills in selection order", () => {
+  for (const count of [1, 2, 3]) {
+    const jpegs = Array.from({ length: count }, (_, i) => `frame-${i}`);
+    assert.deepEqual(selectedReferenceFrames({ jpegs, frameLabels: ["#2"], preview: "frame-0" }),
+      jpegs.map((src, i) => ({ src, label: i === 0 ? "#2" : `Still ${i + 1}` })));
+  }
+  assert.deepEqual(selectedReferenceFrames({ jpegs: [], frameLabels: [], preview: "" }), []);
+  assert.deepEqual(selectedReferenceFrames({ jpegs: [], frameLabels: [], preview: "legacy" }), [{ src: "legacy", label: "Still 1" }]);
+});
 
 function image(
   width: number,

@@ -4,30 +4,6 @@ import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("cost-bearing server functions use verified auth middleware context", () => {
-  for (const path of ["src/lib/ai/analyze.ts", "src/lib/ai/voice.ts"]) {
-    const source = read(path);
-    assert.match(source, /\.middleware\(\[authMiddleware\]\)/, path);
-    assert.match(source, /authorizeAiRequest\(context\.userId\)/, path);
-  }
-});
-
-test("rate-limit adapter uses the shared typed core", () => {
-  const source = read("src/lib/ai/rate-limit.server.ts");
-  assert.match(source, /new Map<string, RateLimitBucket>\(\)/);
-  assert.match(source, /consumeRateLimit\(buckets,/);
-  assert.doesNotMatch(source, /new Map<string, Bucket>/);
-});
-
-test("vision replay reservation encloses the quota charge", () => {
-  const source = read("src/lib/ai/analyze.ts");
-  assert.match(
-    source,
-    /await consumeMediaBatch\(authorization\.userId, data\.consent\.batchId, \(\) => \{\s*consumeAiBudget\(/,
-  );
-  assert.doesNotMatch(source, /consumeAiBudget\([^;]+;\s*consumeMediaBatch\(/);
-});
-
 test("auth routes, production validation, and provider capability discovery are wired", () => {
   const route = read("src/routes/api/auth/$.ts");
   const server = read("src/lib/auth/server.ts");
@@ -44,7 +20,6 @@ test("auth routes, production validation, and provider capability discovery are 
 test("the compile-time dev-server boundary owns PGLite and server-injected preview credentials", () => {
   const db = read("src/lib/db.ts");
   const auth = read("src/lib/auth/server.ts");
-  const aiGuard = read("src/lib/ai/guard.server.ts");
   const connector = read("src/lib/app-data/client.server.ts");
   const config = read("src/lib/auth/config.ts");
   const vite = read("vite.config.ts");
@@ -64,9 +39,8 @@ test("the compile-time dev-server boundary owns PGLite and server-injected previ
   );
   assert.match(auth, /: viteDevServer[\s\S]*?pgliteDialect/);
   assert.match(auth, /rateLimit: \{ enabled: true, window: 60, max: 100 \}/);
-  assert.match(aiGuard, /userId === DEV_USER_ID && !viteDevServer/);
   assert.match(connector, /const envToken = viteDevServer/);
-  for (const source of [db, auth, aiGuard, connector]) {
+  for (const source of [db, auth, connector]) {
     assert.doesNotMatch(source, /NODE_ENV/);
   }
   assert.match(vite, /await mod\.ensureDbReady\(\)/);
@@ -85,8 +59,6 @@ test("the compile-time dev-server boundary owns PGLite and server-injected previ
     workflow,
     /XAI_API_KEY=\s+XAI_REQUIRE_ZERO_DATA_RETENTION=\s+DATABASE_URL=\s+VITE_AUTH_ENABLED=false\s+NODE_ENV=development npm run preview/,
   );
-  assert.match(read("src/lib/ai/grok.ts"), /cache: "no-store",\s+redirect: "error"/);
-  assert.match(read("src/lib/ai/voice-provider.ts"), /cache: "no-store",\s+redirect: "error"/);
   assert.match(workflow, /api\/auth\/get-session/);
 });
 
@@ -242,7 +214,22 @@ test("login capability failures are retryable rather than an endless pending sta
   assert.match(capabilities, /Promise\.race/);
   assert.match(login, /setCapabilityAttempt\(\(attempt\) => attempt \+ 1\)/);
   assert.match(login, /Retry sign-in check/);
-  assert.match(login, /Cloud analysis remains unavailable until this check succeeds/);
+  assert.match(login, /Sign-in remains unavailable until this check succeeds/);
+});
+
+test("optional sign-in loads its client before enabling synchronous popup gestures", () => {
+  const flag = read("src/lib/auth/enabled.ts");
+  assert.match(flag, /authEnabled = import\.meta\.env\.VITE_AUTH_ENABLED !== "false"/);
+  assert.doesNotMatch(flag, /from |createAuthClient/);
+  for (const path of ["src/components/app-shell.tsx", "src/components/consent-gate.tsx", "src/routes/login.tsx"]) {
+    assert.match(read(path), /import \{ authEnabled \} from "@\/lib\/auth\/enabled"/);
+  }
+  const login = read("src/routes/login.tsx");
+  assert.doesNotMatch(login, /import \{[^}]*signIn[^}]*\} from/);
+  assert.match(login, /Promise\.all\(\[getAuthCapabilitiesBounded\(\), import\("@\/lib\/auth\/client"\)\]\)/);
+  assert.match(login, /setSignIn\(\(\) => client\.signIn\)/);
+  assert.match(login, /disabled=\{activeProvider !== null \|\| signIn === null\}/);
+  assert.match(login, /if \(!signIn\) return;[\s\S]*?void signIn\(provider\.providerId/);
 });
 
 test("the emergency cut-down card bypasses account-isolation availability failures", () => {
@@ -279,43 +266,8 @@ test("hosting-gate account chrome never promises a persistent app sign-out", () 
   assert.doesNotMatch(client.slice(clearStart, clearEnd), /authClient\.signOut/);
 });
 
-test("cloud voice accepts only reviewed application lines", () => {
-  const source = read("src/lib/ai/voice.ts");
-  assert.match(source, /isReviewedCoachSpeech\(data\.text\)/);
-  assert.match(source, /Cloud voice accepts only reviewed app guidance/);
-});
-
 test("session cookie parse failures never log credential previews", () => {
   const source = read("src/lib/auth/gate-session.server.ts");
   assert.doesNotMatch(source, /cookiePreview|signedCookie\.slice/);
   assert.match(source, /byteLength: Buffer\.byteLength\(signedCookie/);
-});
-
-test("provider requests receive the originating request cancellation signal", () => {
-  const analyze = read("src/lib/ai/analyze.ts");
-  const voice = read("src/lib/ai/voice.ts");
-  const voiceProvider = read("src/lib/ai/voice-provider.ts");
-  assert.match(analyze, /signal: authorization\.signal/);
-  assert.match(voice, /signal: authorization\.signal/);
-  assert.match(voiceProvider, /options\.signal\?\.addEventListener\("abort"/);
-});
-
-test("vision input bounds frame labels and the deterministic hint structure", () => {
-  const source = read("src/lib/ai/analyze.ts");
-  assert.match(source, /regex\(\/\^\[FSV\]\[0-9\]\{2\}\$\//);
-  assert.match(source, /wrapBands:[\s\S]*?\.max\(16\)/);
-  assert.match(source, /flags:[\s\S]*?\.max\(12\)/);
-  assert.match(source, /notes: z\.array\(z\.string\(\)\.max\(200\)\)\.max\(8\)/);
-  assert.doesNotMatch(source, /deterministic: z\.unknown\(\)/);
-});
-
-test("late or excessive voice requests cannot repopulate the cleared cache", () => {
-  const source = read("src/lib/voice/play.ts");
-  assert.match(source, /MAX_INFLIGHT_VOICES = 2/);
-  assert.match(source, /inflight\.size >= MAX_INFLIGHT_VOICES/);
-  assert.match(source, /generation !== playbackGeneration/);
-  assert.ok(
-    source.indexOf("generation !== playbackGeneration") <
-      source.indexOf("cache.set(cacheKey, entry)"),
-  );
 });
